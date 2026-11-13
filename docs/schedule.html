@@ -1,0 +1,1359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForgeML Schedule</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f2f5f6; --surface:#ffffff; --surface-2:#f6f8f9; --border:#d8e0e4;
+  --text:#14202b; --dim:#566774; --accent:#0e7490; --accent-soft:#dff2f7;
+  --ok:#15803d; --ok-soft:#e2f4e7; --risk:#a85a07; --risk-soft:#fbead0;
+  --late:#b42318; --late-soft:#fce5e3; --stripe:#e4e9ec;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1220; --surface:#121b28; --surface-2:#0f1826; --border:#233245;
+    --text:#dbe6ef; --dim:#8397a8; --accent:#22d3ee; --accent-soft:#0b2b32;
+    --ok:#4ade80; --ok-soft:#0f2a1a; --risk:#fbbf24; --risk-soft:#2e230d;
+    --late:#f87171; --late-soft:#3a1414; --stripe:#1b2a3b;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--sans)}
+.page{max-width:1040px;margin:0 auto;padding:28px 16px 72px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.eyebrow{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+h1{font:600 28px var(--mono);margin:0}
+h2{font:600 15px var(--mono);margin:0 0 10px}
+.sub{color:var(--dim);margin:6px 0 0}
+.todaychip{font:500 13px var(--mono);border:1px solid var(--border);background:var(--surface);padding:6px 10px;border-radius:6px}
+.todaychip.sim{border-color:var(--risk);color:var(--risk)}
+section{margin-top:28px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.stat{background:var(--surface);padding:12px 14px}
+.k{font:500 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.v{font:600 20px var(--mono);margin-top:4px}
+.n{color:var(--dim);font-size:12px;margin-top:2px}
+.n.ok{color:var(--ok)} .n.tight{color:var(--risk)} .n.late{color:var(--late)}
+.progress{height:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:3px;overflow:hidden;margin-top:8px}
+.progress>i{display:block;height:100%;background:var(--accent)}
+
+.alert{border:1px solid var(--border);border-left:3px solid var(--ok);background:var(--surface);border-radius:6px;padding:10px 14px;margin-bottom:8px}
+.alert.tight{border-left-color:var(--risk)} .alert.late{border-left-color:var(--late)}
+.alert p{margin:0 0 4px} .alert p:last-child{margin:0}
+.alert .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{border:1px solid var(--border);background:var(--surface-2);border-radius:6px;padding:5px 10px;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#04222a}}
+.btn.ghost{background:transparent}
+.btn.small{padding:2px 8px;font-size:12px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.todayrow,.row{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--border)}
+.todayrow:first-child,.rows .row:first-child{border-top:0}
+.todayhead{padding:10px 14px;color:var(--dim);font-size:13px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.tid{font:500 12px var(--mono);color:var(--dim);margin-right:6px}
+.meta{color:var(--dim);font-size:12px}
+.tag{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--border);border-radius:4px;padding:0 5px;margin-left:6px;color:var(--dim)}
+.tag.risk{color:var(--risk);border-color:var(--risk)}
+.drift{font:500 12px var(--mono)} .drift.late{color:var(--late)} .drift.ok{color:var(--ok)}
+
+.pill{display:inline-block;font:500 11px var(--mono);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.done,.pill.done-late{background:var(--ok-soft);color:var(--ok)}
+.pill.done-late{background:var(--risk-soft);color:var(--risk)}
+.pill.tight{background:var(--risk-soft);color:var(--risk)}
+.pill.late{background:var(--late-soft);color:var(--late)}
+.pill.skipped{background:var(--surface-2);color:var(--dim);border:1px solid var(--border)}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+th{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--dim);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border)}
+td{padding:9px 12px;border-top:1px solid var(--border);vertical-align:top}
+tr:first-child td{border-top:0}
+td .exit{color:var(--dim);font-size:12px;margin-top:2px}
+td.mono{font-family:var(--mono);white-space:nowrap}
+input[type=date],input[type=number]{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font:13px var(--mono)}
+input[type=number]{width:62px}
+
+.tl{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:12px 14px}
+.tlinner{min-width:720px}
+.tlrow{display:grid;grid-template-columns:210px 1fr;align-items:center;height:30px}
+.tllabel{font:500 12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.tltrack{position:relative;height:100%}
+.tlaxis .tltrack{height:18px}
+.tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);font:10px var(--mono);color:var(--dim);padding-left:3px}
+.tlrow .tick{top:-1px;bottom:-1px}
+.hol{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px)}
+.todayline{position:absolute;top:-2px;bottom:-2px;border-left:2px solid var(--accent)}
+.bar{position:absolute;height:12px;top:9px;border-radius:3px}
+.bar.base{top:3px;height:4px;background:var(--border)}
+.bar.f-ok{background:var(--accent)} .bar.f-tight{background:var(--risk)} .bar.f-late{background:var(--late)}
+.bar.f-done,.bar.f-done-late{background:var(--ok)} .bar.f-skipped{background:var(--border)}
+.dl{position:absolute;top:5px;width:2px;height:20px;background:var(--text)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;font:500 13px var(--mono);color:var(--dim)}
+.tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+
+details{border:1px solid var(--border);background:var(--surface);border-radius:8px;margin-bottom:8px}
+summary{cursor:pointer;display:grid;grid-template-columns:36px 1fr auto auto;gap:10px;align-items:center;padding:10px 14px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .mid{font:600 12px var(--mono);color:var(--accent)}
+summary .mname{font-weight:500}
+summary .mmeta{color:var(--dim);font:12px var(--mono)}
+.exit{padding:0 14px 8px;color:var(--dim);font-size:12px}
+.rows .row{grid-template-columns:24px 1fr auto;border-top:1px solid var(--border)}
+.rows .row.dim{opacity:.6}
+.ctrl{display:flex;align-items:center;gap:6px;font:12px var(--mono);color:var(--dim)}
+
+.day{display:grid;grid-template-columns:96px 1fr 56px;gap:10px;padding:8px 14px;border-top:1px solid var(--border);align-items:start}
+.day:first-child{border-top:0}
+.day.is-today{background:var(--accent-soft)}
+.day .dw{font:600 12px var(--mono)} .day .dd{color:var(--dim);font:12px var(--mono)}
+.day .items{display:flex;flex-direction:column;gap:3px;min-width:0}
+.item{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item.done{text-decoration:line-through;opacity:.6}
+.day .hrs{font:12px var(--mono);text-align:right;color:var(--dim)}
+.flag{align-self:flex-start;font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.05em;border-radius:4px;padding:1px 6px;margin-right:6px;background:var(--text);color:var(--bg);display:inline-block;margin-bottom:2px}
+.flag.late{background:var(--late);color:#fff}
+.offday{padding:6px 14px;border-top:1px solid var(--border);color:var(--dim);font:12px var(--mono);background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px)}
+.week summary{grid-template-columns:1fr auto}
+
+.settings{display:grid;gap:18px}
+.field{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.field label{min-width:150px;color:var(--dim)}
+.holrow{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.muted{color:var(--dim);font-size:12px}
+@media (max-width:640px){
+  .day{grid-template-columns:78px 1fr 44px}
+  summary{grid-template-columns:30px 1fr auto}
+  summary .mmeta{display:none}
+  .row{grid-template-columns:24px 1fr}
+  .row .ctrl{grid-column:2}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <p class="eyebrow">ForgeML &middot; hard-line plan</p>
+      <h1>Schedule</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="todaychip" id="todaychip"></div>
+  </header>
+  <section id="summary" aria-label="Summary"></section>
+  <section id="alerts" aria-live="polite"></section>
+  <section id="today"></section>
+  <section id="timeline"></section>
+  <section id="milestones"></section>
+  <section>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="view"></div>
+  </section>
+  <noscript>This page needs JavaScript to schedule tasks.</noscript>
+</div>
+
+<script>
+'use strict';
+const EPS = 1e-9;
+const PLAN_START = '2026-10-12';
+// Aligned with the 150-Day Sprint, restarted 2 Nov 2026 → 31 Mar 2027 (leave 18–25 Oct, sick 26 Oct – 1 Nov).
+// Projects run one phase at a time: ForgeML gets both project blocks (5.5 h) during its phases and 0 h during Lab phases.
+// Estimates +25%, M7/M8 and merged tasks deferred.
+const SPRINT150 = {"table":{"2026-10-12":0,"2026-10-13":0,"2026-10-14":0,"2026-10-15":0,"2026-10-16":0,"2026-10-17":0,"2026-10-18":0,"2026-10-19":0,"2026-10-20":0,"2026-10-21":0,"2026-10-22":0,"2026-10-23":0,"2026-10-24":0,"2026-10-25":0,"2026-10-26":0,"2026-10-27":0,"2026-10-28":0,"2026-10-29":0,"2026-10-30":0,"2026-10-31":0,"2026-11-01":0,"2026-11-02":5.5,"2026-11-03":5.5,"2026-11-04":5.5,"2026-11-05":5.5,"2026-11-06":5.5,"2026-11-07":5.5,"2026-11-08":0,"2026-11-09":5.5,"2026-11-10":5,"2026-11-11":0,"2026-11-12":0,"2026-11-13":0,"2026-11-14":0,"2026-11-15":0,"2026-11-16":0,"2026-11-17":0,"2026-11-18":0,"2026-11-19":0,"2026-11-20":0,"2026-11-21":0,"2026-11-22":0,"2026-11-23":0,"2026-11-24":0,"2026-11-25":0,"2026-11-26":0,"2026-11-27":0,"2026-11-28":0,"2026-11-29":0,"2026-11-30":0,"2026-12-01":0,"2026-12-02":1.5,"2026-12-03":5.5,"2026-12-04":5.5,"2026-12-05":5.5,"2026-12-06":0,"2026-12-07":5.5,"2026-12-08":5.5,"2026-12-09":5.5,"2026-12-10":5.5,"2026-12-11":5.5,"2026-12-12":5.5,"2026-12-13":0,"2026-12-14":5.5,"2026-12-15":5.5,"2026-12-16":5.5,"2026-12-17":5.5,"2026-12-18":5.5,"2026-12-19":5.5,"2026-12-20":0,"2026-12-21":5.5,"2026-12-22":5.5,"2026-12-23":5.5,"2026-12-24":0,"2026-12-25":0,"2026-12-26":0,"2026-12-27":0,"2026-12-28":0,"2026-12-29":0,"2026-12-30":0,"2026-12-31":0,"2027-01-01":0,"2027-01-02":3.5,"2027-01-03":0,"2027-01-04":2.75,"2027-01-05":2.75,"2027-01-06":2.75,"2027-01-07":2.75,"2027-01-08":2.75,"2027-01-09":2.75,"2027-01-10":0,"2027-01-11":5.5,"2027-01-12":5.5,"2027-01-13":5.5,"2027-01-14":5.5,"2027-01-15":5.5,"2027-01-16":5.5,"2027-01-17":0,"2027-01-18":5,"2027-01-19":0,"2027-01-20":0,"2027-01-21":0,"2027-01-22":0,"2027-01-23":0,"2027-01-24":0,"2027-01-25":0,"2027-01-26":0,"2027-01-27":0,"2027-01-28":0,"2027-01-29":0,"2027-01-30":0,"2027-01-31":0,"2027-02-01":0,"2027-02-02":0,"2027-02-03":0,"2027-02-04":0,"2027-02-05":0,"2027-02-06":0,"2027-02-07":0,"2027-02-08":0,"2027-02-09":0,"2027-02-10":0,"2027-02-11":0,"2027-02-12":0,"2027-02-13":0,"2027-02-14":0,"2027-02-15":0,"2027-02-16":0,"2027-02-17":0,"2027-02-18":0,"2027-02-19":0,"2027-02-20":2.5,"2027-02-21":0,"2027-02-22":5.5,"2027-02-23":0.5,"2027-02-24":5.5,"2027-02-25":5.5,"2027-02-26":5.5,"2027-02-27":5.5,"2027-02-28":0,"2027-03-01":5.5,"2027-03-02":5.5,"2027-03-03":5.5,"2027-03-04":5.5,"2027-03-05":5.5,"2027-03-06":5.5,"2027-03-07":0,"2027-03-08":5.5,"2027-03-09":5.5,"2027-03-10":5.5,"2027-03-11":5.5,"2027-03-12":5.5,"2027-03-13":5.5,"2027-03-14":0,"2027-03-15":5.5,"2027-03-16":5.5,"2027-03-17":5.5,"2027-03-18":5.5,"2027-03-19":5.5,"2027-03-20":5.5,"2027-03-21":0,"2027-03-22":5.5,"2027-03-23":5.5,"2027-03-24":5.5,"2027-03-25":5.5,"2027-03-26":5.5,"2027-03-27":5.5,"2027-03-28":0,"2027-03-29":2.75,"2027-03-30":2.75,"2027-03-31":2.75},"est":{"T01":4.0,"T02":3.0,"T03":1.0,"T04":2.5,"T05":0.5,"T06":1.0,"T07":4.0,"T08":7.5,"T09":6.0,"T10":7.5,"T11":5.0,"T12":7.5,"T13":6.0,"T15":4.0,"T16":5.0,"T17":5.0,"T18":7.5,"T19":5.0,"T20":6.0,"T21":7.5,"T22":10.0,"T23":5.0,"T24":5.0,"T25":4.0,"T26":10.0,"T27":5.0,"T28":12.5,"T29":5.0,"T30":4.0,"T31":7.5,"T32":12.5,"T33":12.5,"T34":7.5,"T35":6.0,"T36":6.0,"T47":15.0,"T48":4.0,"T52":15.0,"T53":6.0,"T54":6.0,"T56":6.0,"T39":6.0,"T61":2.5},"defer":["T14","T43","T55","T58","T59","T62","T37","T38","T40","T41","T42","T44","T45","T46","T49","T50","T51","T60","T57","T47","T48","T52","T53","T54"],"done":["T01","T02","T03","T04","T05","T06"],"deadlines":{"M1":"2026-10-14","M2":"2026-11-17","M3":"2026-12-21","M4":"2026-12-30","M5":"2027-01-23","M6":"2027-01-25","M7":"2027-03-31","M8":"2027-04-15","M9":"2027-03-02"},"hoursAfter":3};
+const BASE_CFG = { hours: SPRINT150.hoursAfter, weekends: false, holidays: [{ start: '2026-10-18', end: '2026-10-25' }, { start: '2026-10-26', end: '2026-11-01' }], table: SPRINT150.table };
+const STORE_KEY = 'forgeml-schedule-v1';
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const MILESTONES = [
+  { id: 'M1', name: 'Importer v1 closed', deadline: '2026-10-14', exit: 'pytest, ruff and mypy are green; first commit is pushed to GitHub.' },
+  { id: 'M2', name: 'C++ toolchain + Forge dialect', deadline: '2026-11-17', exit: 'forge-opt parses and verifies importer output; lit tests are green.' },
+  { id: 'M3', name: 'Liveness + memory planning', deadline: '2026-12-21', exit: 'Standalone planner benchmarked; liveness and memory-plan passes run inside forge-opt.' },
+  { id: 'M4', name: 'Fusion + tiling + pipeline', deadline: '2026-12-30', exit: 'import -> fusion -> liveness -> memory plan -> tiling runs end to end in forge-opt.' },
+  { id: 'M5', name: 'Lowering + numerical correctness (v0.1)', deadline: '2027-01-23', exit: 'ForgeML output matches PyTorch eager on CPU; one-command demo and benchmark write-up.' },
+  { id: 'M6', name: 'KV-cache manager', deadline: '2027-01-25', exit: 'PagedAttention-style allocator benchmarked against naive contiguous allocation.' },
+  { id: 'M7', name: 'Triton kernels + GPU validation', deadline: '2027-03-31', exit: 'Fused kernel validated on Metal and CUDA; perf table with roofline analysis.' },
+  { id: 'M8', name: 'vLLM integration + serving benchmark', deadline: '2027-04-15', exit: 'ForgeML op running inside vLLM; baseline vs ForgeML serving numbers.' },
+  { id: 'M9', name: 'Portfolio + interview readiness', deadline: '2027-03-02', exit: 'Docs state implemented vs planned honestly; demo, case study, resume, mock interviews done.' }
+];
+
+const TASKS = [
+  { id: 'T01', m: 'M1', est: 3, title: 'Multi-output: iterate the full output tuple, comma-join return values, build the result type list' },
+  { id: 'T02', m: 'M1', est: 2.5, title: 'Reject non-tensor outputs (None, scalars) with UnsupportedOpError; narrow node.args with isinstance so mypy is clean' },
+  { id: 'T03', m: 'M1', est: 1, title: 'Clean-up: drop dead ctx.value_names["transpose"] write and commented code; fix run_importer len(output) bug; ruff clean' },
+  { id: 'T04', m: 'M1', est: 2, title: 'Update tests: multi-output goldens, same value returned twice, None output; full suite green' },
+  { id: 'T05', m: 'M1', est: 0.5, title: 'First commit and push to GitHub (gh auth); verify .gitignore' },
+  { id: 'T06', m: 'M1', est: 1, title: 'Importer README: supported subset, op table, how to run, known limits' },
+
+  { id: 'T07', m: 'M2', est: 3, risk: true, title: 'Install and verify toolchain: cmake, ninja, ccache, llvm; find_package(MLIR) works; mlir-tblgen and mlir-opt run' },
+  { id: 'T08', m: 'M2', est: 6, title: 'Study MLIR Toy tutorial ch.1-3 (dialects, ODS/TableGen, ops); write notes in your own words' },
+  { id: 'T09', m: 'M2', est: 5, risk: true, title: 'CMake scaffold (include/lib/tools): empty Forge dialect builds; forge-opt links and runs' },
+  { id: 'T10', m: 'M2', est: 6, title: 'ForgeDialect.td + ForgeOps.td: const, transpose, matmul, add, relu with assembly formats' },
+  { id: 'T11', m: 'M2', est: 4, title: 'Round trip: importer output parses in forge-opt and reprints identically' },
+  { id: 'T12', m: 'M2', est: 6, title: 'Verifiers: matmul inner dims and result shape, transpose shape, add broadcast, dtype equality' },
+  { id: 'T13', m: 'M2', est: 5, title: 'lit/FileCheck tests: positive cases and negative verifier cases' },
+  { id: 'T14', m: 'M2', est: 2, stretch: true, title: 'Task runner (justfile): build + pytest + lit in one command' },
+
+  { id: 'T15', m: 'M3', est: 3, title: 'Design note: liveness on a toy graph IR; allocator choice (greedy-by-size vs linear scan); invariants' },
+  { id: 'T16', m: 'M3', est: 4, title: 'standalone/memory_planner: graph structs and toy-graph loader (C++)' },
+  { id: 'T17', m: 'M3', est: 4, title: 'Liveness analysis (definition to last use) with unit tests' },
+  { id: 'T18', m: 'M3', est: 6, title: 'Static allocator with buffer reuse (offset assignment)' },
+  { id: 'T19', m: 'M3', est: 4, title: 'Peak-memory calculator and no-overlap invariant checks' },
+  { id: 'T20', m: 'M3', est: 5, title: 'Benchmarks vs no-reuse baseline on 3 graphs; charts and write-up' },
+  { id: 'T21', m: 'M3', est: 6, title: 'Port liveness to an MLIR analysis over forge ops' },
+  { id: 'T22', m: 'M3', est: 8, title: 'Memory-planning pass: annotate buffer offsets and sizes, report peak (--forge-memory-plan)' },
+  { id: 'T23', m: 'M3', est: 4, title: 'lit tests for liveness and memory plan on importer output' },
+
+  { id: 'T24', m: 'M4', est: 4, title: 'Study MLIR pass infrastructure and RewritePatternSet / greedy driver; notes' },
+  { id: 'T25', m: 'M4', est: 3, title: 'Add fused linear op (optionally with relu) and verifier' },
+  { id: 'T26', m: 'M4', est: 8, title: 'Fusion pass: matmul+add(+relu) pattern with legality and cost check (no fuse if the intermediate has other users)' },
+  { id: 'T27', m: 'M4', est: 4, title: 'Fusion lit tests: positive and negative cases' },
+  { id: 'T28', m: 'M4', est: 10, risk: true, title: 'Tiling pass: tile sizes from a memory budget, emitted as attributes (memory-aware)' },
+  { id: 'T29', m: 'M4', est: 4, title: 'Tiling tests and invariants (tiles cover the iteration space exactly)' },
+  { id: 'T30', m: 'M4', est: 3, title: 'Pass pipeline: import -> fusion -> liveness -> memory plan -> tiling in forge-opt; docs' },
+
+  { id: 'T31', m: 'M5', est: 6, title: 'Importer phase 2: real weights in IR (transposed data); handle large tensors' },
+  { id: 'T32', m: 'M5', est: 10, risk: true, title: 'Lowering: forge -> linalg/tensor/arith via conversion patterns' },
+  { id: 'T33', m: 'M5', est: 10, risk: true, title: 'Bufferize and lower to LLVM; execute on CPU (mlir-runner or ExecutionEngine)' },
+  { id: 'T34', m: 'M5', est: 6, title: 'Correctness harness: ForgeML output vs PyTorch eager within tolerance (toy and 2-layer MLP)' },
+  { id: 'T35', m: 'M5', est: 5, title: 'One-command demo (import, passes, lower, run, compare) and README with diagrams' },
+  { id: 'T36', m: 'M5', est: 5, title: 'Benchmark write-up: peak memory with and without planning; fusion and tiling effects' },
+
+  { id: 'T37', m: 'M6', est: 6, title: 'Study the PagedAttention paper and the vLLM block manager; notes' },
+  { id: 'T38', m: 'M6', est: 3, title: 'Design: block table, free list, eviction/reuse, fragmentation metrics, simulator spec' },
+  { id: 'T39', m: 'M6', est: 8, title: 'Block allocator core (standalone/kv_cache) with tests' },
+  { id: 'T40', m: 'M6', est: 6, title: 'Eviction/reuse and fragmentation handling' },
+  { id: 'T41', m: 'M6', est: 5, title: 'Variable-length workload simulator' },
+  { id: 'T42', m: 'M6', est: 5, title: 'Benchmark vs naive contiguous allocation; charts' },
+  { id: 'T43', m: 'M6', est: 3, stretch: true, title: 'Write-up of results and limits' },
+
+  { id: 'T44', m: 'M7', est: 4, risk: true, title: 'Cloud GPU setup: provider, uv env with CUDA torch, ssh workflow, spend cap' },
+  { id: 'T45', m: 'M7', est: 8, title: 'Triton fundamentals: vector-add, matmul, fused softmax (local Metal via triton-msl)' },
+  { id: 'T46', m: 'M7', est: 8, title: 'Fused linear+bias+ReLU Triton kernel with autotune configs' },
+  { id: 'T47', m: 'M7', est: 12, stretch: true, risk: true, title: 'Emit Triton kernel source from tiled forge IR (codegen)' },
+  { id: 'T48', m: 'M7', est: 5, title: 'Correctness validation vs PyTorch on Metal (local) and CUDA (cloud)' },
+  { id: 'T49', m: 'M7', est: 8, title: 'Profiling and roofline analysis; before/after performance table' },
+
+  { id: 'T50', m: 'M8', est: 10, title: 'Study vLLM: engine, worker, model runner, scheduler, continuous batching, KV-cache manager; notes' },
+  { id: 'T51', m: 'M8', est: 6, title: 'Baseline: serve a small model on the cloud GPU; latency/throughput benchmark script' },
+  { id: 'T52', m: 'M8', est: 12, risk: true, title: 'CustomOp: plug the fused linear+ReLU op into a vLLM model' },
+  { id: 'T53', m: 'M8', est: 5, title: 'Output parity checks vs baseline' },
+  { id: 'T54', m: 'M8', est: 8, title: 'Serving benchmark: baseline vs ForgeML op; charts' },
+  { id: 'T55', m: 'M8', est: 4, stretch: true, title: 'Write-up with honest limitations' },
+
+  { id: 'T56', m: 'M9', est: 5, title: 'Update architecture doc and READMEs: implemented vs planned, honest scope' },
+  { id: 'T57', m: 'M9', est: 6, title: 'Portfolio case study page with diagrams' },
+  { id: 'T58', m: 'M9', est: 5, stretch: true, title: 'Demo video' },
+  { id: 'T59', m: 'M9', est: 8, stretch: true, title: 'Two blog posts (compiler pipeline; memory planning and KV cache)' },
+  { id: 'T60', m: 'M9', est: 3, title: 'Resume bullets and LinkedIn update' },
+  { id: 'T61', m: 'M9', est: 6, title: 'Mock interviews x3: importer, passes, GPU/vLLM' },
+  { id: 'T62', m: 'M9', est: 5, stretch: true, title: 'GitHub Actions CI: pytest, ruff, mypy, cmake build' }
+];
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2, '0');
+function parseDay(s) { const p = s.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])); }
+function fmtIso(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+function addDays(s, n) { const d = parseDay(s); d.setUTCDate(d.getUTCDate() + n); return fmtIso(d); }
+function diffDays(a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); }
+function dow(s) { return parseDay(s).getUTCDay(); }
+function realToday() { const n = new Date(); return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()); }
+function maxDay(a, b) { return a > b ? a : b; }
+function minDay(a, b) { return a < b ? a : b; }
+function weekStart(s) { return addDays(s, -((dow(s) + 6) % 7)); }
+
+/* ---------- calendar ---------- */
+function isHoliday(s, cfg) { return cfg.holidays.some(h => h.start && h.end && s >= h.start && s <= h.end); }
+function capOf(s, cfg) {
+  if (isHoliday(s, cfg)) return 0;
+  if (cfg.table) { if (cfg.table[s] != null) return cfg.table[s]; return dow(s) === 0 ? 0 : cfg.hours; }
+  const w = dow(s);
+  return (cfg.weekends || (w !== 0 && w !== 6)) ? cfg.hours : 0;
+}
+function isWorking(s, cfg) { return capOf(s, cfg) > EPS; }
+function nextWorking(s, cfg) {
+  let d = s, g = 0;
+  do { d = addDays(d, 1); if (++g > 3660) break; } while (!isWorking(d, cfg));
+  return d;
+}
+
+/* ---------- scheduler ---------- */
+// items: [{id, rem}] in priority order. Fills working days sequentially.
+function schedule(items, cfg, from, used) {
+  const out = {};
+  let cursor = from, g = 0;
+  while (!isWorking(cursor, cfg) && g++ < 3660) cursor = addDays(cursor, 1);
+  let cap = Math.max(0, capOf(cursor, cfg) - (cursor === from ? used : 0));
+  for (const it of items) {
+    let rem = it.rem;
+    const segs = [];
+    while (rem > EPS) {
+      if (cap <= EPS) { cursor = nextWorking(cursor, cfg); cap = capOf(cursor, cfg); }
+      const take = Math.min(rem, cap);
+      segs.push({ date: cursor, hours: take });
+      rem -= take; cap -= take;
+    }
+    out[it.id] = { segs, start: segs[0].date, end: segs[segs.length - 1].date };
+  }
+  return out;
+}
+function capacity(from, to, cfg, used) {
+  let hours = 0, days = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (isWorking(d, cfg)) { hours += Math.max(0, capOf(d, cfg) - (d === from ? used : 0)); days++; }
+  }
+  return { hours, days };
+}
+
+let BASELINE = null;
+function getBaseline() {
+  if (!BASELINE) { // M1 (T01–T06) was finished on 12 Oct, so the baseline starts the rest on 26 Oct
+    BASELINE = schedule(TASKS.filter(t => !SPRINT150.done.includes(t.id)).map(t => ({ id: t.id, rem: SPRINT150.defer.includes(t.id) ? 0.5 : (SPRINT150.est[t.id] != null ? SPRINT150.est[t.id] : t.est) })), BASE_CFG, PLAN_START, 0);
+    SPRINT150.done.forEach(id => { BASELINE[id] = { segs: [{ date: PLAN_START, hours: 0 }], start: PLAN_START, end: PLAN_START }; });
+  }
+  return BASELINE;
+}
+
+function defaultState() {
+  return { v: 1, sprint150: false, use150: true, planStart: PLAN_START, hours: SPRINT150.hoursAfter, weekends: false, holidays: [{ start: '2026-10-18', end: '2026-10-25' }, { start: '2026-10-26', end: '2026-11-01' }],
+    deadlines: {}, est: {}, done: {}, completedOn: {}, deferred: {}, log: {}, sim: null };
+}
+
+function buildModel(state, today, ov) {
+  ov = ov || {};
+  const cfg = { hours: ov.hours != null ? ov.hours : state.hours, weekends: state.weekends, holidays: state.holidays, table: state.use150 && ov.hours == null ? SPRINT150.table : null };
+  const deferred = ov.deferred || state.deferred;
+  const base = getBaseline();
+  const from = maxDay(today, PLAN_START);
+  const used = from === today ? (state.log[today] || 0) : 0;
+
+  const tasks = TASKS.map(t => {
+    const est = Math.max(0.5, state.est[t.id] != null ? state.est[t.id] : (SPRINT150.est[t.id] != null ? SPRINT150.est[t.id] : t.est));
+    const done = Math.min(est, state.done[t.id] || 0);
+    return Object.assign({}, t, {
+      est, done, rem: Math.max(0, est - done), isDone: est - done <= EPS,
+      deferred: !!deferred[t.id], completedOn: state.completedOn[t.id] || null,
+      baseStart: base[t.id].start, baseEnd: base[t.id].end, start: null, end: null, segs: []
+    });
+  });
+  const active = tasks.filter(t => !t.deferred && !t.isDone);
+  const sched = schedule(active.map(t => ({ id: t.id, rem: t.rem })), cfg, from, used);
+  const dayMap = {};
+  active.forEach(t => {
+    const s = sched[t.id];
+    t.start = s.start; t.end = s.end; t.segs = s.segs;
+    s.segs.forEach(sg => { (dayMap[sg.date] = dayMap[sg.date] || []).push({ id: t.id, hours: sg.hours }); });
+  });
+
+  let cum = 0;
+  const milestones = MILESTONES.map(m => {
+    const mt = tasks.filter(t => t.m === m.id);
+    const live = mt.filter(t => !t.deferred);
+    const undone = live.filter(t => !t.isDone);
+    const remaining = undone.reduce((a, t) => a + t.rem, 0);
+    const total = live.reduce((a, t) => a + t.est, 0);
+    const doneH = live.reduce((a, t) => a + t.done, 0);
+    cum += remaining;
+    const deadline = state.deadlines[m.id] || m.deadline;
+    const skipped = live.length === 0;
+    const allDone = !skipped && undone.length === 0;
+    let forecast = null;
+    if (undone.length) forecast = undone.reduce((a, t) => maxDay(a, t.end), '0000-00-00');
+    else if (allDone) {
+      const c = live.map(t => t.completedOn).filter(Boolean);
+      forecast = c.length ? c.reduce(maxDay, '0000-00-00') : null;
+    }
+    let status, slack = null;
+    if (skipped) status = 'skipped';
+    else {
+      slack = forecast ? diffDays(forecast, deadline) : null;
+      if (allDone) status = (forecast && forecast > deadline) ? 'done-late' : 'done';
+      else status = slack < 0 ? 'late' : slack === 0 ? 'tight' : 'ok';
+    }
+    let need = null, shortBy = 0;
+    if (!skipped && !allDone) {
+      const cap = capacity(from, deadline, cfg, used);
+      shortBy = cum - cap.hours;
+      if (shortBy > EPS) need = cap.days > 0 ? cfg.hours + shortBy / cap.days : Infinity;
+    }
+    const barStart = undone.length ? undone.reduce((a, t) => minDay(a, t.start), '9999-99-99') : mt[0].baseStart;
+    return { id: m.id, name: m.name, exit: m.exit, defaultDeadline: m.deadline, deadline, status, slack, forecast,
+      remaining, total, doneH, cum, need, shortBy, barStart,
+      baseStart: mt.reduce((a, t) => minDay(a, t.baseStart), '9999-99-99'),
+      baseEnd: mt.reduce((a, t) => maxDay(a, t.baseEnd), '0000-00-00') };
+  });
+
+  const live = tasks.filter(t => !t.deferred);
+  const forecasts = milestones.map(m => m.forecast).filter(Boolean);
+  return {
+    today, from, used, cfg, tasks, dayMap, milestones,
+    totalH: live.reduce((a, t) => a + t.est, 0),
+    doneH: live.reduce((a, t) => a + t.done, 0),
+    remH: active.reduce((a, t) => a + t.rem, 0),
+    finalForecast: forecasts.length ? forecasts.reduce(maxDay, '0000-00-00') : null,
+    finalDeadline: milestones[milestones.length - 1].deadline,
+    overdue: tasks.filter(t => !t.deferred && !t.isDone && t.baseEnd < today).length
+  };
+}
+
+// Deadlines already in the past cannot be recovered by working faster, so they are ignored here.
+function minHoursForDeadlines(state, today) {
+  const ok = h => buildModel(state, today, { hours: h }).milestones.every(m => m.status !== 'late' || m.deadline < today);
+  if (ok(state.hours)) return state.hours;
+  if (!ok(16)) return null;
+  let lo = state.hours, hi = 16;
+  while (hi - lo > 0.25) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+  return Math.ceil(hi * 4) / 4;
+}
+
+/*__UI__*/
+const root = document.querySelector('.page');
+const ui = { tab: 'days', ms: {}, wk: {} };
+let state = loadState();
+let shownToday = null;
+
+// Progress carries over between plan versions; deadline overrides do not, because they were made against another start date.
+function fromStored(p) {
+  const s = sanitize(Object.assign(defaultState(), p));
+  if (p.planStart !== PLAN_START) s.deadlines = {};
+  s.planStart = PLAN_START;
+  return s;
+}
+// One-time move onto the 150-Day Sprint: keeps every hour you logged, adds the deferrals and
+// marks M1 (T01–T06) done, as committed and pushed on 12 Oct.
+function to150(s) {
+  if (s.sprint150) return s;
+  SPRINT150.defer.forEach(id => { s.deferred[id] = true; });
+  SPRINT150.done.forEach(id => { const t = TASKS.find(x => x.id === id); if (!t) return; const e = s.est[id] != null ? s.est[id] : (SPRINT150.est[id] != null ? SPRINT150.est[id] : t.est); s.done[id] = e; s.completedOn[id] = s.completedOn[id] || '2026-10-12'; });
+  s.hours = SPRINT150.hoursAfter; s.weekends = false; s.use150 = true; s.deadlines = {};
+  s.sprint150 = true;
+  return s;
+}
+// One-time move onto the restarted sprint (26 Oct): leave becomes 18–25 Oct and deadline overrides
+// are cleared so the new milestone dates apply. Ticked tasks, logged hours and estimates are kept.
+function toRestart(s) {
+  if (s.restart26) return s;
+  s.holidays = (s.holidays || []).filter(h => !(h.start === '2026-10-20' && h.end === '2026-10-25'));
+  if (!s.holidays.some(h => h.start === '2026-10-18' && h.end === '2026-10-25')) s.holidays.unshift({ start: '2026-10-18', end: '2026-10-25' });
+  s.deadlines = {}; s.use150 = true; s.restart26 = true;
+  return s;
+}
+// Second restart (2 Nov) after the sick week: adds 26 Oct – 1 Nov as time off and clears deadline overrides.
+function toRestart2(s) {
+  if (s.restart2) return s;
+  s.holidays = s.holidays || [];
+  if (!s.holidays.some(h => h.start === '2026-10-26' && h.end === '2026-11-01')) s.holidays.push({ start: '2026-10-26', end: '2026-11-01' });
+  s.deadlines = {}; s.use150 = true; s.restart2 = true;
+  return s;
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return toRestart2(toRestart(to150(fromStored(JSON.parse(raw)))));
+  } catch (e) { /* storage unavailable */ }
+  return toRestart2(toRestart(to150(defaultState())));
+}
+function sanitize(s) {
+  const d = defaultState();
+  ['deadlines', 'est', 'done', 'completedOn', 'deferred', 'log'].forEach(k => { if (!s[k] || typeof s[k] !== 'object') s[k] = d[k]; });
+  if (!Array.isArray(s.holidays)) s.holidays = d.holidays;
+  if (!(s.hours >= 0.5 && s.hours <= 16)) s.hours = d.hours;
+  s.weekends = !!s.weekends;
+  s.use150 = s.use150 !== false;
+  if (s.sim && !/^\d{4}-\d{2}-\d{2}$/.test(s.sim)) s.sim = null;
+  return s;
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+function getToday() { return state.sim || realToday(); }
+
+/* ---------- helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => String(+(+n).toFixed(2));
+const fh = n => num(n) + ' h';
+const nice = s => WD[dow(s)] + ' ' + parseDay(s).getUTCDate() + ' ' + MO[parseDay(s).getUTCMonth()];
+const short = s => parseDay(s).getUTCDate() + ' ' + MO[parseDay(s).getUTCMonth()];
+const STATUS_LABEL = { ok: 'On track', tight: 'Tight', late: 'Late', done: 'Done', 'done-late': 'Done late', skipped: 'Deferred' };
+const pill = st => `<span class="pill ${st}">${STATUS_LABEL[st]}</span>`;
+const taskTitle = id => (TASKS.find(t => t.id === id) || {}).title || id;
+function slackText(m) {
+  if (m.slack == null) return '-';
+  if (m.slack > 0) return `${m.slack} d spare`;
+  if (m.slack === 0) return 'on deadline day';
+  return `${-m.slack} d late`;
+}
+
+/* ---------- actions ---------- */
+function setDone(id, hours) {
+  const est = Math.max(0.5, state.est[id] != null ? state.est[id] : TASKS.find(t => t.id === id).est);
+  hours = Math.max(0, Math.min(est, hours));
+  const prev = state.done[id] || 0;
+  const delta = hours - prev;
+  if (Math.abs(delta) < EPS) return;
+  state.done[id] = hours;
+  const today = getToday();
+  state.log[today] = Math.max(0, (state.log[today] || 0) + delta);
+  if (est - hours <= EPS) state.completedOn[id] = today; else delete state.completedOn[id];
+  commit();
+}
+function setEst(id, v) {
+  v = Math.max(0.5, Math.round(v * 2) / 2);
+  if (!isFinite(v)) return;
+  state.est[id] = v;
+  if ((state.done[id] || 0) > v) state.done[id] = v;
+  const done = state.done[id] || 0;
+  if (done > 0 && v - done <= EPS) state.completedOn[id] = state.completedOn[id] || getToday();
+  else delete state.completedOn[id];
+  commit();
+}
+function commit() { save(); render(); }
+function curModel() { return buildModel(state, getToday()); }
+
+function onClick(e) {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.tagName === 'INPUT') return;
+  const act = el.dataset.act, id = el.dataset.id;
+  const M = curModel();
+  const t = id ? M.tasks.find(x => x.id === id) : null;
+  switch (act) {
+    case 'bump': if (t) setDone(id, t.done + parseFloat(el.dataset.d)); break;
+    case 'defer': state.deferred[id] = !state.deferred[id]; if (!state.deferred[id]) delete state.deferred[id]; commit(); break;
+    case 'tab': ui.tab = el.dataset.tab; render(); break;
+    case 'fix-hours': state.hours = parseFloat(el.dataset.h); commit(); break;
+    case 'fix-defer': el.dataset.ids.split(',').forEach(x => { state.deferred[x] = true; }); commit(); break;
+    case 'undefer-all': state.deferred = {}; commit(); break;
+    case 'rebaseline': {
+      const n = parseInt(el.dataset.days, 10);
+      M.milestones.forEach(m => { if (!['done', 'done-late', 'skipped'].includes(m.status)) state.deadlines[m.id] = addDays(m.deadline, n); });
+      commit(); break;
+    }
+    case 'hol-add': state.holidays.push({ start: getToday(), end: getToday() }); commit(); break;
+    case 'hol-del': state.holidays.splice(parseInt(el.dataset.i, 10), 1); commit(); break;
+    case 'sim-clear': state.sim = null; commit(); break;
+    case 'reset-deadlines': state.deadlines = {}; commit(); break;
+    case 'reset-all': if (confirm('Clear all progress, overrides and settings?')) { state = defaultState(); commit(); } break;
+    case 'export': exportState(); break;
+  }
+}
+function onChange(e) {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  switch (act) {
+    case 'toggle': {
+      const M = curModel(); const t = M.tasks.find(x => x.id === id);
+      setDone(id, el.checked ? t.est : 0); break;
+    }
+    case 'est': setEst(id, parseFloat(el.value)); break;
+    case 'deadline': if (el.value) state.deadlines[el.dataset.m] = el.value; else delete state.deadlines[el.dataset.m]; commit(); break;
+    case 'hours': { const v = parseFloat(el.value); if (v >= 0.5 && v <= 16) { state.hours = v; commit(); } else render(); break; }
+    case 'weekends': state.weekends = el.checked; commit(); break;
+    case 'hol': { const h = state.holidays[parseInt(el.dataset.i, 10)]; h[el.dataset.k] = el.value; if (h.end < h.start) h.end = h.start; commit(); break; }
+    case 'sim': state.sim = el.value || null; commit(); break;
+    case 'import': importState(el.files && el.files[0]); break;
+  }
+}
+function exportState() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'forgeml-schedule-state.json';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function importState(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { try { state = fromStored(JSON.parse(r.result)); commit(); } catch (err) { alert('That file is not a valid schedule export.'); } };
+  r.readAsText(file);
+}
+root.addEventListener('click', onClick);
+root.addEventListener('change', onChange);
+root.addEventListener('toggle', e => {
+  const d = e.target; if (!d.dataset || !d.dataset.kind) return;
+  (d.dataset.kind === 'ms' ? ui.ms : ui.wk)[d.dataset.key] = d.open;
+}, true);
+
+/* ---------- render ---------- */
+function renderSummary(M) {
+  const pct = M.totalH ? Math.round(M.doneH / M.totalH * 100) : 0;
+  const fin = M.finalForecast;
+  const slack = fin ? diffDays(fin, M.finalDeadline) : null;
+  const cls = slack == null ? '' : slack > 0 ? 'ok' : slack === 0 ? 'tight' : 'late';
+  const txt = slack == null ? '' : slack > 0 ? `${slack} d spare` : slack === 0 ? 'on deadline day' : `${-slack} d late`;
+  const wk = M.cfg.table ? '150-Day Sprint hours (Mon–Sat)' : M.cfg.weekends ? '7 days/week' : 'weekdays only';
+  return `<div class="stats">
+    <div class="stat"><div class="k">Progress</div><div class="v">${pct}%</div><div class="n">${fh(M.doneH)} of ${fh(M.totalH)}</div><div class="progress"><i style="width:${pct}%"></i></div></div>
+    <div class="stat"><div class="k">Forecast finish</div><div class="v">${fin ? short(fin) : '-'}</div><div class="n ${cls}">${txt}</div></div>
+    <div class="stat"><div class="k">Project deadline</div><div class="v">${short(M.finalDeadline)}</div><div class="n">${M.cfg.table ? '' : num(M.cfg.hours) + ' h/day, '}${wk}</div></div>
+    <div class="stat"><div class="k">Remaining</div><div class="v">${fh(M.remH)}</div><div class="n">${M.overdue} task${M.overdue === 1 ? '' : 's'} past original date</div></div>
+  </div>`;
+}
+
+function renderAlerts(M) {
+  const open = M.milestones.filter(m => m.status === 'late' || m.status === 'tight');
+  if (!open.length) {
+    return `<div class="alert"><p><b>On track.</b> Every open milestone is forecast to finish before its deadline.</p></div>`;
+  }
+  const first = open[0], rest = open.slice(1);
+  let msg = `<b>${first.id} ${esc(first.name)}</b> is forecast to finish ${short(first.forecast)}: ${slackText(first)} against the ${short(first.deadline)} deadline.`;
+  if (first.deadline < M.today) msg += ' That deadline has already passed.';
+  else if (first.need != null) msg += ` Short by ${fh(first.shortBy)}; needs ${first.need === Infinity ? 'more days' : num(first.need) + ' h/day'}.`;
+  let html = `<div class="alert ${first.status}"><p>${msg}</p></div>`;
+  if (rest.length) {
+    const days = rest.map(m => -m.slack).filter(d => d > 0);
+    html += `<div class="alert ${rest.some(m => m.status === 'late') ? 'late' : 'tight'}"><p><b>${rest.map(m => m.id).join(', ')}</b> slip as a result${days.length ? ` (${Math.min(...days)}-${Math.max(...days)} d late)` : ''}.</p></div>`;
+  }
+  const late = open.filter(m => m.status === 'late');
+  if (late.length) {
+    const lastLate = M.milestones.indexOf(late[late.length - 1]);
+    const ids = M.tasks.filter(t => t.stretch && !t.deferred && !t.isDone && MILESTONES.findIndex(x => x.id === t.m) <= lastLate);
+    const stretchH = ids.reduce((a, t) => a + t.rem, 0);
+    const minH = minHoursForDeadlines(state, getToday());
+    const slip = Math.max(...late.map(m => -m.slack));
+    const lines = [], actions = [];
+    if (minH == null) lines.push('<b>Work harder:</b> no pace up to 16 h/day meets the deadlines that are still ahead.');
+    else if (minH > state.hours) {
+      lines.push(`<b>Work harder:</b> ${num(minH)} h/day meets every deadline that has not passed${minH > 10 ? ' (not realistic for long)' : ''}.`);
+      actions.push(`<button class="btn" data-act="fix-hours" data-h="${minH}">Work ${num(minH)} h/day</button>`);
+    }
+    if (ids.length) {
+      lines.push(`<b>Cut scope:</b> ${ids.length} stretch task${ids.length > 1 ? 's' : ''} before the late work free${ids.length > 1 ? '' : 's'} ${fh(stretchH)}.`);
+      actions.push(`<button class="btn" data-act="fix-defer" data-ids="${ids.map(t => t.id).join(',')}">Defer ${ids.length} stretch task${ids.length > 1 ? 's' : ''}</button>`);
+    } else lines.push('<b>Cut scope:</b> no stretch work left to defer.');
+    lines.push(`<b>Re-baseline:</b> pushing every open deadline back ${slip} d absorbs the slip.`);
+    actions.push(`<button class="btn" data-act="rebaseline" data-days="${slip}">Push open deadlines ${slip} d</button>`);
+    html += `<div class="alert late">${lines.map(l => `<p>${l}</p>`).join('')}<div class="actions">${actions.join('')}</div></div>`;
+  }
+  return html;
+}
+
+function todayRow(it, M) {
+  const t = M.tasks.find(x => x.id === it.id);
+  return `<div class="todayrow">
+    <input type="checkbox" data-act="toggle" data-id="${t.id}" aria-label="Mark ${t.id} complete">
+    <div><span class="tid">${t.id}</span>${esc(t.title)}${t.stretch ? '<span class="tag">stretch</span>' : ''}<div class="meta">${fh(it.hours)} planned this day &middot; ${fh(t.rem)} left of ${fh(t.est)}</div></div>
+    <button class="btn small" data-act="bump" data-id="${t.id}" data-d="1" title="Log one hour">+1 h</button>
+  </div>`;
+}
+function renderToday(M) {
+  const logged = M.cfg.hours - M.used;
+  const days = Object.keys(M.dayMap).sort();
+  let body;
+  if (!days.length) {
+    body = `<div class="todayhead">Nothing left to schedule. Every active task is complete.</div>`;
+  } else {
+    const first = days[0];
+    const isToday = first === M.today;
+    let head;
+    if (isToday) head = `${nice(M.today)} &middot; ${fh(state.log[M.today] || 0)} logged today, ${fh(Math.max(0, logged))} of capacity left`;
+    else if (M.today < PLAN_START) head = `Plan starts ${nice(PLAN_START)}. First work day:`;
+    else head = `${nice(M.today)} has no work scheduled (${isHoliday(M.today, M.cfg) ? 'holiday' : !isWorking(M.today, M.cfg) ? 'day off' : 'capacity used'}). Next work day, ${nice(first)}:`;
+    body = `<div class="todayhead">${head}</div>` + M.dayMap[first].map(it => todayRow(it, M)).join('');
+  }
+  return `<h2>Today</h2><div class="card">${body}</div>`;
+}
+
+function pct(M, o, d) { return Math.max(0, Math.min(100, diffDays(o, d) / M.tlDays * 100)); }
+function renderTimeline(M) {
+  const o = PLAN_START;
+  const endC = M.milestones.reduce((a, m) => maxDay(a, maxDay(m.deadline, m.forecast || o)), M.finalDeadline);
+  const end = addDays(endC, 3);
+  M.tlDays = diffDays(o, end) + 1;
+  const w = (a, b) => Math.max(0.6, (diffDays(a, b) + 1) / M.tlDays * 100);
+  const ticks = [];
+  for (let d = weekStart(addDays(o, 7)); d <= end; d = addDays(d, 7)) ticks.push(d);
+  const gridLabeled = ticks.map(d => `<div class="tick" style="left:${pct(M, o, d)}%">${short(d)}</div>`).join('');
+  const gridPlain = ticks.map(d => `<div class="tick" style="left:${pct(M, o, d)}%"></div>`).join('');
+  const hols = M.cfg.holidays.filter(h => h.start && h.end && h.end >= o && h.start <= end).map(h => {
+    const a = maxDay(h.start, o), b = minDay(h.end, end);
+    return `<div class="hol" style="left:${pct(M, o, a)}%;width:${w(a, b)}%" title="Holiday ${short(h.start)} - ${short(h.end)}"></div>`;
+  }).join('');
+  const todayLine = (M.today >= o && M.today <= end) ? `<div class="todayline" style="left:${pct(M, o, M.today)}%" title="Today"></div>` : '';
+  const rows = M.milestones.map(m => {
+    const fEnd = m.forecast || m.baseEnd;
+    const fStart = minDay(m.barStart, fEnd);
+    return `<div class="tlrow"><div class="tllabel" title="${esc(m.id + ' ' + m.name)}">${m.id} ${esc(m.name)}</div><div class="tltrack">
+      ${hols}${gridPlain}
+      <div class="bar base" style="left:${pct(M, o, m.baseStart)}%;width:${w(m.baseStart, m.baseEnd)}%" title="Original plan ${short(m.baseStart)} - ${short(m.baseEnd)}"></div>
+      <div class="bar f-${m.status}" style="left:${pct(M, o, fStart)}%;width:${w(fStart, fEnd)}%" title="Forecast ${short(fStart)} - ${short(fEnd)}"></div>
+      <div class="dl" style="left:${pct(M, o, addDays(m.deadline, 1))}%" title="Deadline ${short(m.deadline)}"></div>
+      ${todayLine}</div></div>`;
+  }).join('');
+  return `<h2>Timeline</h2><div class="tl"><div class="tlinner">
+    <div class="tlrow tlaxis"><div class="tllabel"></div><div class="tltrack">${gridLabeled}${todayLine}</div></div>${rows}</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>forecast</span><span><i style="background:var(--border)"></i>original plan</span><span><i style="background:var(--text);width:2px;height:12px"></i>deadline</span><span><i style="background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px);border:1px solid var(--border)"></i>holiday</span><span><i style="background:var(--accent);width:2px;height:12px"></i>today</span></div></div>`;
+}
+
+function renderMilestones(M) {
+  const rows = M.milestones.map(m => {
+    const pace = m.need == null ? '-' : m.need === Infinity ? '<span class="drift late">no days left</span>' : `<span class="drift late">${num(m.need)} h/day</span>`;
+    return `<tr>
+      <td><b>${m.id}</b> ${esc(m.name)}<div class="exit">${esc(m.exit)}</div></td>
+      <td><input type="date" value="${m.deadline}" data-act="deadline" data-m="${m.id}" aria-label="${m.id} deadline"></td>
+      <td class="mono">${m.forecast ? short(m.forecast) : '-'}</td>
+      <td class="mono">${slackText(m)}</td>
+      <td class="mono">${fh(m.remaining)}</td>
+      <td class="mono">${pace}</td>
+      <td>${pill(m.status)}</td></tr>`;
+  }).join('');
+  return `<h2>Milestones &amp; deadlines</h2><div class="tablewrap"><table>
+    <thead><tr><th>Milestone</th><th>Deadline</th><th>Forecast</th><th>Slack</th><th>Left</th><th>Pace needed</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="muted">Edit a deadline to change the hard line. <button class="btn small ghost" data-act="reset-deadlines">Restore default deadlines</button></p>`;
+}
+
+function taskRow(t) {
+  let when;
+  if (t.deferred) when = '<span class="meta">Deferred, not scheduled</span>';
+  else if (t.isDone) {
+    const c = t.completedOn;
+    const d = c ? diffDays(t.baseEnd, c) : 0;
+    when = `<span class="meta">Done ${c ? short(c) : ''}</span> ${c ? `<span class="drift ${d > 0 ? 'late' : 'ok'}">${d > 0 ? d + ' d after plan' : d < 0 ? -d + ' d early' : 'on plan'}</span>` : ''}`;
+  } else {
+    const d = diffDays(t.baseEnd, t.end);
+    when = `<span class="meta">${short(t.start)}${t.end !== t.start ? ' &rarr; ' + short(t.end) : ''}</span> <span class="drift ${d > 0 ? 'late' : 'ok'}">${d > 0 ? '+' + d + ' d vs plan' : d < 0 ? -d + ' d ahead' : 'on plan'}</span>`;
+  }
+  return `<div class="row ${t.deferred ? 'dim' : ''}">
+    <input type="checkbox" data-act="toggle" data-id="${t.id}" ${t.isDone ? 'checked' : ''} ${t.deferred ? 'disabled' : ''} aria-label="Mark ${t.id} complete">
+    <div><span class="tid">${t.id}</span>${esc(t.title)}${t.stretch ? '<span class="tag">stretch</span>' : ''}${t.risk ? '<span class="tag risk">risk</span>' : ''}<div>${when}</div></div>
+    <div class="ctrl">
+      <button class="btn small" data-act="bump" data-id="${t.id}" data-d="-0.5" aria-label="Log 0.5 hours less" ${t.deferred ? 'disabled' : ''}>&minus;</button>
+      <span>${num(t.done)} /</span>
+      <input type="number" min="0.5" step="0.5" value="${t.est}" data-act="est" data-id="${t.id}" aria-label="${t.id} estimate in hours">
+      <span>h</span>
+      <button class="btn small" data-act="bump" data-id="${t.id}" data-d="0.5" aria-label="Log 0.5 hours more" ${t.deferred ? 'disabled' : ''}>+</button>
+      <button class="btn small ghost" data-act="defer" data-id="${t.id}">${t.deferred ? 'Restore' : 'Defer'}</button>
+    </div></div>`;
+}
+function renderTasks(M) {
+  const firstOpen = M.milestones.find(m => !['done', 'done-late', 'skipped'].includes(m.status));
+  const anyDeferred = M.tasks.some(t => t.deferred);
+  return (anyDeferred ? `<p class="muted"><button class="btn small ghost" data-act="undefer-all">Restore all deferred tasks</button></p>` : '') +
+    M.milestones.map(m => {
+      const open = ui.ms[m.id] !== undefined ? ui.ms[m.id] : !!(firstOpen && firstOpen.id === m.id);
+      return `<details data-kind="ms" data-key="${m.id}" ${open ? 'open' : ''}>
+        <summary><span class="mid">${m.id}</span><span class="mname">${esc(m.name)}</span><span class="mmeta">${fh(m.doneH)} / ${fh(m.total)} &middot; due ${short(m.deadline)}</span>${pill(m.status)}</summary>
+        <div class="exit">Exit: ${esc(m.exit)}</div>
+        <div class="rows">${M.tasks.filter(t => t.m === m.id).map(taskRow).join('')}</div></details>`;
+    }).join('');
+}
+
+function renderDays(M) {
+  const start = M.from;
+  const end = maxDay(M.finalDeadline, M.finalForecast || start);
+  const dls = {};
+  M.milestones.forEach(m => { (dls[m.deadline] = dls[m.deadline] || []).push(m); });
+  const weeks = new Map();
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    const k = weekStart(d);
+    if (!weeks.has(k)) weeks.set(k, []);
+    weeks.get(k).push(d);
+  }
+  let idx = 0;
+  const html = [];
+  weeks.forEach((days, wk) => {
+    let hrs = 0;
+    const rows = [];
+    for (let i = 0; i < days.length; i++) {
+      const d = days[i];
+      if (!isWorking(d, M.cfg)) {
+        let j = i; while (j + 1 < days.length && !isWorking(days[j + 1], M.cfg)) j++;
+        const label = isHoliday(d, M.cfg) ? 'Holiday' : 'Off';
+        rows.push(`<div class="offday">${i === j ? nice(d) : nice(d) + ' &ndash; ' + nice(days[j])} &middot; ${label}${j > i ? ' (' + (j - i + 1) + ' days)' : ''}</div>`);
+        i = j; continue;
+      }
+      const items = M.dayMap[d] || [];
+      const h = items.reduce((a, x) => a + x.hours, 0);
+      hrs += h;
+      const flags = (dls[d] || []).map(m => `<span class="flag ${m.status === 'late' ? 'late' : ''}">Deadline ${m.id}</span>`).join('');
+      rows.push(`<div class="day ${d === M.today ? 'is-today' : ''}">
+        <div><div class="dw">${WD[dow(d)]}</div><div class="dd">${short(d)}</div></div>
+        <div class="items">${flags}${items.length ? items.map(x => `<div class="item" title="${esc(taskTitle(x.id))}"><span class="tid">${x.id}</span>${esc(taskTitle(x.id))} <span class="meta">${fh(x.hours)}</span></div>`).join('') : '<div class="meta">free</div>'}</div>
+        <div class="hrs">${h ? fh(h) : ''}</div></div>`);
+    }
+    const open = ui.wk[wk] !== undefined ? ui.wk[wk] : idx < 2;
+    html.push(`<details class="week" data-kind="wk" data-key="${wk}" ${open ? 'open' : ''}><summary><span><b>Week of ${short(wk)}</b></span><span class="mmeta">${fh(hrs)} planned</span></summary>${rows.join('')}</details>`);
+    idx++;
+  });
+  return `<p class="muted">Forecast from ${nice(start)} to ${nice(end)}. Finished work lives in the Tasks tab.</p>` + html.join('');
+}
+
+function renderSettings(M) {
+  const hol = state.holidays.map((h, i) => `<div class="holrow">
+    <input type="date" value="${h.start}" data-act="hol" data-i="${i}" data-k="start" aria-label="Holiday start">
+    <span>to</span>
+    <input type="date" value="${h.end}" data-act="hol" data-i="${i}" data-k="end" aria-label="Holiday end">
+    <button class="btn small ghost" data-act="hol-del" data-i="${i}">Remove</button></div>`).join('');
+  return `<div class="settings">
+    <div class="field"><label for="hrs">Hours per working day</label><input id="hrs" type="number" min="0.5" max="16" step="0.5" value="${state.hours}" data-act="hours"></div>
+    <div class="field"><label for="wkd">Work on weekends</label><input id="wkd" type="checkbox" data-act="weekends" ${state.weekends ? 'checked' : ''}></div>
+    <div><div class="k" style="margin-bottom:6px">Holidays (no work scheduled)</div>${hol || '<p class="muted">None.</p>'}<button class="btn small" data-act="hol-add">Add holiday range</button></div>
+    <div class="field"><label for="sim">Pretend today is</label><input id="sim" type="date" value="${state.sim || ''}" data-act="sim"> <button class="btn small ghost" data-act="sim-clear">Use real date</button></div>
+    <div class="muted">Progress is saved in this browser (localStorage). Export it to back up or move between browsers.</div>
+    <div class="field"><button class="btn" data-act="export">Export progress</button>
+      <label class="btn" style="min-width:0;color:inherit">Import progress <input type="file" accept="application/json" data-act="import" hidden></label>
+      <button class="btn ghost" data-act="reset-all">Reset everything</button></div>
+  </div>`;
+}
+
+function renderTabs() {
+  const tabs = [['days', 'Day by day'], ['tasks', 'Tasks'], ['settings', 'Settings']];
+  document.getElementById('tabs').innerHTML = tabs.map(([k, l]) =>
+    `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
+}
+
+function render() {
+  const today = getToday();
+  shownToday = realToday();
+  const M = curModel();
+  document.getElementById('sub').textContent =
+    `${num(M.cfg.hours)} h/day from ${nice(PLAN_START)}; ${M.cfg.holidays.filter(h => h.start).map(h => short(h.start) + (h.end !== h.start ? '-' + short(h.end) : '')).join(', ') || 'no holidays'} off; project deadline ${nice(M.finalDeadline)}.`;
+  const chip = document.getElementById('todaychip');
+  chip.textContent = (state.sim ? 'Simulated: ' : 'Today: ') + nice(today);
+  chip.className = 'todaychip' + (state.sim ? ' sim' : '');
+  document.getElementById('summary').innerHTML = renderSummary(M);
+  document.getElementById('alerts').innerHTML = renderAlerts(M);
+  document.getElementById('today').innerHTML = renderToday(M);
+  document.getElementById('timeline').innerHTML = renderTimeline(M);
+  document.getElementById('milestones').innerHTML = renderMilestones(M);
+  renderTabs();
+  document.getElementById('view').innerHTML =
+    ui.tab === 'tasks' ? renderTasks(M) : ui.tab === 'settings' ? renderSettings(M) : renderDays(M);
+}
+
+render();
+setInterval(() => { if (realToday() !== shownToday) render(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && realToday() !== shownToday) render(); });
+</script>
+<!-- ainfra-sync:start -->
+<script>window.AINFRA_PAGE={"kind": "forgeml", "dashboard": "file:///Users/nivednarayanan/Documents/04_Learning/HTML/Dashboard.html"};</script>
+<script>
+/* _sync.js — shared progress store for the AI-infra learning pages, sprint and projects.
+ * Schema: see _tools/SYNC.md. One localStorage namespace ("ainfra:v1:") shared by every
+ * file:// page opened in the same browser profile (Chrome: all file:// pages share it).
+ * Offline, no network, no dependencies. Safe to load twice (idempotent).
+ */
+(function (g) {
+  'use strict';
+  if (g.AInfra && g.AInfra.version) return;
+  var NS = 'ainfra:v1:';
+  var CATS = ['items', 'levels', 'res', 'sprint', 'proj', 'log', 'pages', 'meta'];
+  var listeners = [];
+  var mem = {}; // fallback when localStorage is unavailable
+  var hasLS = (function () { try { var k = NS + '__t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; } })();
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function today(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function raw(k) { try { return hasLS ? localStorage.getItem(k) : (mem[k] || null); } catch (e) { return mem[k] || null; } }
+  function put(k, v) { try { if (hasLS) localStorage.setItem(k, v); else mem[k] = v; } catch (e) { mem[k] = v; } }
+  function read(cat) { try { return JSON.parse(raw(NS + cat) || '{}') || {}; } catch (e) { return {}; } }
+  function write(cat, obj, quiet) { put(NS + cat, JSON.stringify(obj)); if (!quiet) emit(cat, false); }
+  // Read-modify-write on every change so two open tabs never overwrite each other's ticks.
+  function update(cat, fn, quiet) { var o = read(cat); var r = fn(o); write(cat, r === undefined ? o : r, quiet); return o; }
+  function emit(cat, remote) { for (var i = 0; i < listeners.length; i++) { try { listeners[i](cat, remote); } catch (e) { if (g.console) console.error(e); } } }
+  function bump(kind, n) {
+    update('log', function (l) { var d = today(); l[d] = l[d] || {}; l[d][kind] = (l[d][kind] || 0) + (n || 1); }, true);
+  }
+  function setDone(cat, key, done, kind, extra) {
+    var was;
+    update(cat, function (o) {
+      was = !!o[key];
+      if (done) { if (!o[key]) o[key] = extra ? Object.assign({ d: today() }, extra) : today(); }
+      else delete o[key];
+    }, true);
+    if (done && !was) bump(kind);
+    emit(cat, false); emit('log', false);
+  }
+
+  var A = {
+    version: 1, NS: NS, today: today, read: read, write: write, update: update,
+    /* practice item on a skill page: page slug + item id (stable id from the page) */
+    item: function (page, id, done) { setDone('items', page + '|' + id, done, 'items'); },
+    isItem: function (page, id) { return !!read('items')[page + '|' + id]; },
+    /* a whole level on a page (0–4) */
+    level: function (page, L, done) { setDone('levels', page + '|L' + L, done, 'levels'); },
+    isLevel: function (page, L) { return !!read('levels')[page + '|L' + L]; },
+    /* reading-list resource, keyed by URL (or "page|title" when it has no URL) */
+    resource: function (key, done, meta) { setDone('res', key, done, 'res', meta || {}); },
+    isResource: function (key) { return !!read('res')[key]; },
+    /* sprint block tick: date YYYY-MM-DD + block key (learn, dsa, fml …) */
+    block: function (date, k, done) {
+      var was;
+      update('sprint', function (s) {
+        s.checks = s.checks || {}; var a = s.checks[date] || [];
+        was = a.indexOf(k) >= 0;
+        if (done && !was) a.push(k);
+        if (!done) a = a.filter(function (x) { return x !== k; });
+        if (a.length) s.checks[date] = a; else delete s.checks[date];
+      }, true);
+      if (done && !was) bump('blocks');
+      emit('sprint', false); emit('log', false);
+    },
+    isBlock: function (date, k) { var c = (read('sprint').checks || {})[date] || []; return c.indexOf(k) >= 0; },
+    /* project task: "F:T07" (ForgeML) or "L:1.3" (Inference Lab); value = date done */
+    task: function (id, done, date) {
+      var was;
+      update('proj', function (p) { was = !!p[id]; if (done) { if (!p[id]) p[id] = date || today(); } else delete p[id]; }, true);
+      if (done && !was) bump('tasks');
+      emit('proj', false); emit('log', false);
+    },
+    isTask: function (id) { return !!read('proj')[id]; },
+    /* a page announces itself so the dashboard knows its levels, items and resources */
+    register: function (slug, meta) {
+      update('pages', function (p) { p[slug] = Object.assign({}, p[slug] || {}, meta, { seen: today() }); }, true);
+    },
+    subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
+    once: function (flag) { var m = read('meta'); m.once = m.once || {}; if (m.once[flag]) return false; m.once[flag] = today(); write('meta', m, true); return true; },
+
+    /* ---- whole-store export / import (for browsers that isolate file:// pages, or phone) ---- */
+    dump: function () {
+      var out = { app: 'ainfra', v: 1, exported: new Date().toISOString(), data: {} };
+      CATS.forEach(function (c) { out.data[c] = read(c); });
+      return out;
+    },
+    merge: function (json) {
+      var src = typeof json === 'string' ? JSON.parse(json) : json;
+      if (!src || src.app !== 'ainfra' || !src.data) throw new Error('This file is not an AI-infra progress export.');
+      var d = src.data;
+      ['items', 'levels', 'res', 'proj', 'pages'].forEach(function (c) {
+        if (d[c]) update(c, function (o) { for (var k in d[c]) if (!o[k]) o[k] = d[c][k]; }, true);
+      });
+      if (d.sprint && d.sprint.checks) update('sprint', function (s) {
+        s.checks = s.checks || {};
+        for (var dt in d.sprint.checks) { var a = s.checks[dt] || []; d.sprint.checks[dt].forEach(function (k) { if (a.indexOf(k) < 0) a.push(k); }); s.checks[dt] = a; }
+      }, true);
+      if (d.log) update('log', function (l) {
+        for (var dt in d.log) { l[dt] = l[dt] || {}; for (var k in d.log[dt]) l[dt][k] = Math.max(l[dt][k] || 0, d.log[dt][k]); }
+      }, true);
+      CATS.forEach(function (c) { emit(c, false); });
+    },
+    exportFile: function () {
+      var txt = JSON.stringify(A.dump(), null, 1);
+      try {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+        a.download = 'ainfra-progress-' + today() + '.json';
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      } catch (e) {}
+      return txt;
+    },
+    importFile: function (file, cb) {
+      var r = new FileReader();
+      r.onload = function () { try { A.merge(r.result); cb && cb(null); } catch (e) { cb && cb(e); } };
+      r.readAsText(file);
+    },
+
+    /* ---- harvest: pull progress the older page versions kept under their own keys ---- */
+    harvest: function () {
+      var changed = false;
+      // 150-Day Sprint offline page: np90-state = {checks:{date:[k]}, tasksDone:{id:date}}
+      try {
+        var sp = JSON.parse(raw('np90-state') || 'null');
+        if (sp) {
+          update('sprint', function (s) {
+            s.checks = s.checks || {};
+            for (var dt in (sp.checks || {})) { var a = s.checks[dt] || []; sp.checks[dt].forEach(function (k) { if (a.indexOf(k) < 0) { a.push(k); changed = true; } }); s.checks[dt] = a; }
+          }, true);
+          var FT = g.AINFRA_FT || null;
+          update('proj', function (p) {
+            for (var id in (sp.tasksDone || {})) {
+              var key = /^T\d/.test(id) ? 'F:' + id : (/^cv/.test(id) ? 'CV:' + id : 'L:' + id);
+              if (!p[key]) { p[key] = sp.tasksDone[id]; changed = true; }
+            }
+          }, true);
+        }
+      } catch (e) {}
+      // Study Map: studymap-done = {pageId: true} ("finished L0–L4")
+      try {
+        var sm = JSON.parse(raw('studymap-done') || 'null');
+        if (sm) update('levels', function (lv) {
+          for (var id in sm) if (sm[id]) for (var L = 0; L <= 4; L++) if (!lv[id + '|L' + L]) { lv[id + '|L' + L] = today(); changed = true; }
+        }, true);
+      } catch (e) {}
+      // Page-specific adapters registered by retrofitted pages (see SYNC.md, "adapters")
+      (A.adapters || []).forEach(function (fn) { try { if (fn(A)) changed = true; } catch (e) {} });
+      if (changed) CATS.forEach(function (c) { emit(c, false); });
+      return changed;
+    },
+    adapters: [],
+
+    /* ---- small floating control on every page: progress count, export, import, dashboard link ---- */
+    mountBar: function (opts) {
+      opts = opts || {};
+      if (!g.document || document.getElementById('ainfra-bar')) return;
+      var css = '#ainfra-bar{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;font:500 12px/1.2 ui-sans-serif,system-ui,-apple-system,sans-serif}' +
+        '#ainfra-bar>button{border:1px solid rgba(127,127,127,.35);background:Canvas;color:CanvasText;border-radius:999px;padding:6px 11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}' +
+        '#ainfra-bar .m{position:absolute;bottom:36px;left:0;background:Canvas;color:CanvasText;border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:8px;display:grid;gap:4px;min-width:200px;box-shadow:0 6px 24px rgba(0,0,0,.18)}' +
+        '#ainfra-bar .m[hidden]{display:none}#ainfra-bar .m button,#ainfra-bar .m a,#ainfra-bar .m label{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;font:inherit;color:inherit}' +
+        '#ainfra-bar .m button:hover,#ainfra-bar .m a:hover,#ainfra-bar .m label:hover{background:rgba(127,127,127,.15)}' +
+        '#ainfra-bar .m small{opacity:.7;padding:2px 8px}#ainfra-bar :focus-visible{outline:2px solid Highlight;outline-offset:2px}@media print{#ainfra-bar{display:none}}';
+      var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+      var bar = document.createElement('div'); bar.id = 'ainfra-bar';
+      var dash = opts.dashboard || 'Dashboard.html';
+      bar.innerHTML = '<button type="button" id="ainfra-bar-btn" aria-expanded="false">● Progress synced</button>' +
+        '<div class="m" hidden><small>Shared progress (this browser)</small>' +
+        (opts.noDash ? '' : '<a href="' + dash + '">Open dashboard</a>') +
+        '<button type="button" data-a="exp">Export progress (.json)</button>' +
+        '<label>Import progress…<input type="file" accept="application/json,.json" hidden id="ainfra-bar-file"></label></div>';
+      document.body.appendChild(bar);
+      var btn = bar.querySelector('#ainfra-bar-btn'), menu = bar.querySelector('.m');
+      btn.onclick = function () { menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); };
+      bar.querySelector('[data-a=exp]').onclick = function () { A.exportFile(); menu.hidden = true; };
+      bar.querySelector('#ainfra-bar-file').onchange = function (e) {
+        var f = e.target.files[0]; if (!f) return;
+        A.importFile(f, function (err) { btn.textContent = err ? '⚠ ' + err.message : '● Imported'; setTimeout(function () { btn.textContent = '● Progress synced'; }, 2500); if (!err && opts.onImport) opts.onImport(); });
+        menu.hidden = true;
+      };
+    }
+  };
+
+  // Live updates from other tabs/pages (storage event fires in every other same-origin document)
+  if (g.addEventListener) g.addEventListener('storage', function (e) {
+    if (!e.key || e.key.indexOf(NS) !== 0) return;
+    emit(e.key.slice(NS.length), true);
+  });
+  g.AInfra = A;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+/* _bridge.js — connects one page's own saved progress to the shared AInfra store (_sync.js).
+ * Two-way: ticks made on this page go to the shared store; ticks made elsewhere (other tabs,
+ * the Dashboard, an import) come back into this page. Older progress is migrated on first load.
+ * Page config: window.AINFRA_PAGE = {slug, kind: 'skill'|'library'|'studymap'|'sprint'|'lab'|'forgeml'|'plain', prefix?}
+ * Never touches page content; only localStorage and a small progress chip / button it adds itself.
+ */
+(function (g) {
+  'use strict';
+  var A = g.AInfra, CFG = g.AINFRA_PAGE || {};
+  if (!A || g.__ainfraBridge) return;
+  g.__ainfraBridge = true;
+  var LS = g.localStorage, origSet = Storage.prototype.setItem;
+  var links = [];
+  function rawGet(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function jget(k, d) { try { var v = JSON.parse(rawGet(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function jset(k, v) { try { origSet.call(LS, k, JSON.stringify(v)); } catch (e) {} }
+  function keys(o) { return Object.keys(o || {}); }
+  var today = A.today;
+  var SLUG = { 'system-design': 'sysdesign', 'CMake': 'cmake' };
+  function slugOfFile(f) { f = decodeURIComponent(f.split('/').pop().split('#')[0].split('?')[0]).replace(/\.html$/, ''); return SLUG[f] || f.toLowerCase(); }
+  function resKey(r) { return String(r.url || r.title || '').toLowerCase(); }
+
+  /* ---------- generic two-way link with snapshots ---------- */
+  // ad: {nativeKeys:[...], readNative() -> {sk: val}, readShared() -> {sk: val},
+  //      addShared(sk, val, migrating), delShared(sk), writeNative(adds{sk:val}, dels[sk]) -> bool}
+  function link(ad) {
+    var last = {};
+    var N = ad.readNative(), S = ad.readShared();
+    var toNative = {}, any = false;
+    keys(N).forEach(function (k) { if (!(k in S)) { ad.addShared(k, N[k], true); any = true; } });
+    keys(S).forEach(function (k) { if (!(k in N)) toNative[k] = S[k]; });
+    keys(N).concat(keys(S)).forEach(function (k) { last[k] = 1; });
+    if (keys(toNative).length) ad.writeNative(toNative, []);
+    if (any) A.update('meta', function (m) { m.migrated = m.migrated || {}; m.migrated[CFG.slug || CFG.kind] = today(); }, true);
+    var busy = false;
+    ad.onNative = function () {
+      if (busy) return;
+      var N2 = ad.readNative(), adds = [], dels = [];
+      keys(N2).forEach(function (k) { if (!last[k]) adds.push(k); });
+      keys(last).forEach(function (k) { if (!(k in N2)) dels.push(k); });
+      last = {}; keys(N2).forEach(function (k) { last[k] = 1; });
+      busy = true;
+      try { adds.forEach(function (k) { ad.addShared(k, N2[k], false); }); dels.forEach(function (k) { ad.delShared(k); }); } finally { busy = false; }
+    };
+    ad.onShared = function () {
+      if (busy) return;
+      var S2 = ad.readShared(), adds = {}, dels = [];
+      keys(S2).forEach(function (k) { if (!last[k]) adds[k] = S2[k]; });
+      keys(last).forEach(function (k) { if (!(k in S2)) dels.push(k); });
+      last = {}; keys(S2).forEach(function (k) { last[k] = 1; });
+      if (!keys(adds).length && !dels.length) return;
+      busy = true;
+      try { ad.writeNative(adds, dels); } finally { busy = false; }
+    };
+    links.push(ad);
+    return ad;
+  }
+  // Watch the page's own saves
+  Storage.prototype.setItem = function (k, v) {
+    origSet.apply(this, arguments);
+    if (this !== LS) return;
+    for (var i = 0; i < links.length; i++) if (links[i].nativeKeys.indexOf(k) >= 0 && links[i].onNative) { try { links[i].onNative(); } catch (e) { console.error(e); } }
+  };
+  A.subscribe(function (cat) { links.forEach(function (l) { if (l.cats.indexOf(cat) >= 0) { try { l.onShared(); } catch (e) { console.error(e); } } }); decorateSoon(); });
+
+  var stale = false;
+  function refreshPage(fn) {
+    if (fn) { try { fn(); return; } catch (e) {} }
+    stale = true; if (document.hidden) location.reload();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && stale) location.reload(); });
+
+  /* ---------- shared-store views ---------- */
+  function flat(cat, prefix) { var o = A.read(cat), r = {}; keys(o).forEach(function (k) { if (!prefix || k.indexOf(prefix) === 0) r[k] = o[k]; }); return r; }
+  function setFlat(cat, k, v) { A.update(cat, function (o) { if (!o[k]) o[k] = v; }, true); }
+  function delFlat(cat, k) { A.update(cat, function (o) { delete o[k]; }, true); }
+  function migrated() { return { m: today() }; }
+  function pageResources() {
+    var el = document.getElementById('learning-resources');
+    try { return el ? (JSON.parse(el.textContent).resources || []) : []; } catch (e) { return []; }
+  }
+
+  /* ---------- skill pages (kit pages and the three older ones) ---------- */
+  function skillPage() {
+    var slug = CFG.slug, P = CFG.prefix || (slug + '-');
+    var lp = function () { try { return g.eval('typeof LP !== "undefined" ? LP : null'); } catch (e) { return null; } };
+    var refresh = function () { var L = lp(); refreshPage(L && L.reload ? function () { L.reload(); } : null); };
+    // practice items: P+'prog' = {pid: 1}  <->  items["slug|pid"]
+    link({
+      cats: ['items'], nativeKeys: [P + 'prog'],
+      readNative: function () { var o = jget(P + 'prog', {}), r = {}; keys(o).forEach(function (id) { r[slug + '|' + id] = 1; }); return r; },
+      readShared: function () { return flat('items', slug + '|'); },
+      addShared: function (k, v, mig) { if (mig) setFlat('items', k, migrated()); else A.item(slug, k.slice(slug.length + 1), true); },
+      delShared: function (k) { A.item(slug, k.slice(slug.length + 1), false); },
+      writeNative: function (adds, dels) {
+        var o = jget(P + 'prog', {});
+        keys(adds).forEach(function (k) { o[k.slice(slug.length + 1)] = 1; });
+        dels.forEach(function (k) { delete o[k.slice(slug.length + 1)]; });
+        jset(P + 'prog', o); refresh();
+      }
+    });
+    // reading list: P+'read' = {title: 1}  <->  res[(url||title).toLowerCase()]
+    var RES = pageResources(), byTitle = {}, byKey = {};
+    RES.forEach(function (r) { byTitle[r.title] = r; byKey[resKey(r)] = r; });
+    link({
+      cats: ['res'], nativeKeys: [P + 'read'],
+      readNative: function () { var o = jget(P + 'read', {}), r = {}; keys(o).forEach(function (t) { if (byTitle[t]) r[resKey(byTitle[t])] = 1; }); return r; },
+      readShared: function () { var o = A.read('res'), r = {}; keys(o).forEach(function (k) { if (byKey[k]) r[k] = o[k]; }); return r; },
+      addShared: function (k, v, mig) { var r = byKey[k], meta = { page: slug, kind: r.type, title: r.title }; if (mig) setFlat('res', k, Object.assign(migrated(), meta)); else A.resource(k, true, meta); },
+      delShared: function (k) { A.resource(k, false); },
+      writeNative: function (adds, dels) {
+        var o = jget(P + 'read', {});
+        keys(adds).forEach(function (k) { if (byKey[k]) o[byKey[k].title] = 1; });
+        dels.forEach(function (k) { if (byKey[k]) delete o[byKey[k].title]; });
+        jset(P + 'read', o); refresh();
+      }
+    });
+    // finished levels: read from the page's own level map ("d / t practice done")
+    function syncLevels() {
+      var cards = document.querySelectorAll('#levelmap .lvcard');
+      if (!cards.length) return;
+      cards.forEach(function (c, i) {
+        var eb = c.querySelector('.eyebrow'), cnt = c.querySelector('.cnt');
+        var n = eb ? +(eb.textContent.match(/\d+/) || [i])[0] : i;
+        var m = cnt ? cnt.textContent.match(/(\d+)\s*\/\s*(\d+)/) : null;
+        if (!m) return;
+        var full = +m[2] > 0 && +m[1] >= +m[2];
+        if (full !== A.isLevel(slug, n)) {
+          if (full) A.update('levels', function (o) { var k = slug + '|L' + n; if (!o[k]) o[k] = today(); }, true);
+          else A.update('levels', function (o) { delete o[slug + '|L' + n]; }, true);
+          levelChanged = true;
+        }
+      });
+      if (levelChanged) { levelChanged = false; A.update('log', function () {}, false); }
+    }
+    var levelChanged = false;
+    var lm = document.getElementById('levelmap');
+    if (lm && g.MutationObserver) new MutationObserver(function () { setTimeout(syncLevels, 0); }).observe(lm, { childList: true, subtree: true });
+    syncLevels();
+    // register for the dashboard (the manifest _pages.js carries the full lists)
+    A.register(slug, { title: document.title, file: location.pathname.split('/').pop(), built: true });
+  }
+
+  /* ---------- Learning Library: lib-done = {key: 1} ---------- */
+  function library() {
+    var D = {}; try { D = JSON.parse(document.getElementById('library-data').textContent); } catch (e) {}
+    var items = D.items || [], byKey = {};
+    items.forEach(function (r) { byKey[resKey(r)] = r; });
+    var slugOf = function (r) { return r.pages && r.pages[0] ? slugOfFile(r.pages[0]) : ''; };
+    link({
+      cats: ['res'], nativeKeys: ['lib-done'],
+      readNative: function () { var o = jget('lib-done', {}), r = {}; keys(o).forEach(function (k) { r[k] = 1; }); return r; },
+      readShared: function () { var o = A.read('res'), r = {}; keys(o).forEach(function (k) { if (byKey[k]) r[k] = o[k]; }); return r; },
+      addShared: function (k, v, mig) { var r = byKey[k] || {}, meta = { page: slugOf(r), kind: r.type, title: r.title }; if (mig) setFlat('res', k, Object.assign(migrated(), meta)); else A.resource(k, true, meta); },
+      delShared: function (k) { A.resource(k, false); },
+      writeNative: function (adds, dels) {
+        var o = jget('lib-done', {});
+        keys(adds).forEach(function (k) { o[k] = 1; }); dels.forEach(function (k) { delete o[k]; });
+        jset('lib-done', o); refreshPage(g.__ainfraReload);
+      }
+    });
+  }
+
+  /* ---------- Study Map: studymap-done = {id: true}  <->  levels id|L0..L4 ---------- */
+  function studymap() {
+    var all = function (id, lv) { for (var L = 0; L <= 4; L++) if (!lv[id + '|L' + L]) return false; return true; };
+    link({
+      cats: ['levels'], nativeKeys: ['studymap-done'],
+      readNative: function () { var o = jget('studymap-done', {}), r = {}; keys(o).forEach(function (id) { if (o[id]) r[id] = 1; }); return r; },
+      readShared: function () { var lv = A.read('levels'), r = {}; keys(lv).forEach(function (k) { var id = k.split('|')[0]; if (!(id in r) && all(id, lv)) r[id] = 1; }); return r; },
+      addShared: function (id) { for (var L = 0; L <= 4; L++) A.update('levels', function (o) { if (!o[id + '|L' + L]) o[id + '|L' + L] = today(); }, true); A.update('log', function (l) { var d = today(); l[d] = l[d] || {}; l[d].levels = (l[d].levels || 0) + 1; }); },
+      delShared: function (id) { A.update('levels', function (o) { for (var L = 0; L <= 4; L++) delete o[id + '|L' + L]; }); },
+      writeNative: function (adds, dels) {
+        var o = jget('studymap-done', {});
+        keys(adds).forEach(function (id) { o[id] = true; }); dels.forEach(function (id) { delete o[id]; });
+        jset('studymap-done', o);
+        keys(adds).concat(dels).forEach(function (id) {
+          var cb = document.getElementById('done-' + id);
+          if (cb) { cb.checked = !!o[id]; var li = cb.closest('li'); if (li) li.classList.toggle('done', !!o[id]); }
+        });
+      }
+    });
+  }
+
+  /* ---------- 150-Day Sprint: np90-state {checks, tasksDone} ---------- */
+  function sprint() {
+    var get = function () { try { return g.eval('state'); } catch (e) { return jget('np90-state', {}); } };
+    var save = function () {
+      try { if (typeof g.scheduleSave === 'function') g.scheduleSave(); else jset('np90-state', get()); } catch (e) {}
+      try { if (typeof g.replan === 'function') g.replan(); } catch (e) {}
+      try { if (typeof g.render === 'function') g.render(); } catch (e) {}
+    };
+    link({
+      cats: ['sprint'], nativeKeys: ['np90-state'],
+      readNative: function () { var s = get(), r = {}; keys(s.checks).forEach(function (d) { (s.checks[d] || []).forEach(function (k) { r[d + '|' + k] = 1; }); }); return r; },
+      readShared: function () { var c = A.read('sprint').checks || {}, r = {}; keys(c).forEach(function (d) { c[d].forEach(function (k) { r[d + '|' + k] = 1; }); }); return r; },
+      addShared: function (k, v, mig) {
+        var p = k.split('|');
+        if (mig) A.update('sprint', function (s) { s.checks = s.checks || {}; var a = s.checks[p[0]] || []; if (a.indexOf(p[1]) < 0) a.push(p[1]); s.checks[p[0]] = a; }, true);
+        else A.block(p[0], p[1], true);
+      },
+      delShared: function (k) { var p = k.split('|'); A.block(p[0], p[1], false); },
+      writeNative: function (adds, dels) {
+        var s = get(); s.checks = s.checks || {};
+        keys(adds).forEach(function (k) { var p = k.split('|'), a = s.checks[p[0]] || []; if (a.indexOf(p[1]) < 0) a.push(p[1]); s.checks[p[0]] = a; });
+        dels.forEach(function (k) { var p = k.split('|'), a = (s.checks[p[0]] || []).filter(function (x) { return x !== p[1]; }); if (a.length) s.checks[p[0]] = a; else delete s.checks[p[0]]; });
+        save();
+      }
+    });
+    var tk = function (id) { return /^T\d/.test(id) ? 'F:' + id : /^cv/.test(id) ? 'CV:' + id : 'L:' + id; };
+    var un = function (k) { return k.slice(k.indexOf(':') + 1); };
+    link({
+      cats: ['proj'], nativeKeys: ['np90-state'],
+      readNative: function () { var s = get(), r = {}; keys(s.tasksDone).forEach(function (id) { r[tk(id)] = s.tasksDone[id]; }); return r; },
+      readShared: function () { return A.read('proj'); },
+      addShared: function (k, v, mig) { if (mig) setFlat('proj', k, typeof v === 'string' ? v : today()); else A.task(k, true, typeof v === 'string' ? v : today()); },
+      delShared: function (k) { A.task(k, false); },
+      writeNative: function (adds, dels) {
+        var s = get(); s.tasksDone = s.tasksDone || {};
+        keys(adds).forEach(function (k) { s.tasksDone[un(k)] = typeof adds[k] === 'string' ? adds[k] : today(); });
+        dels.forEach(function (k) { delete s.tasksDone[un(k)]; });
+        save();
+      }
+    });
+  }
+
+  /* ---------- Inference Lab schedule: state.tasks[id].done / doneOn ---------- */
+  function labSchedule() {
+    var KEY = 'llm-inference-lab-schedule-v1';
+    var get = function () { try { return g.eval('state'); } catch (e) { return jget(KEY, {}); } };
+    link({
+      cats: ['proj'], nativeKeys: [KEY],
+      readNative: function () { var s = get(), r = {}; keys(s.tasks).forEach(function (id) { if (s.tasks[id] && s.tasks[id].done) r['L:' + id] = s.tasks[id].doneOn || today(); }); return r; },
+      readShared: function () { return flat('proj', 'L:'); },
+      addShared: function (k, v, mig) { if (mig) setFlat('proj', k, v); else A.task(k, true, v); },
+      delShared: function (k) { A.task(k, false); },
+      writeNative: function (adds, dels) {
+        var fn = typeof g.setDone === 'function' ? g.setDone : null;
+        keys(adds).forEach(function (k) { var id = k.slice(2); try { if (fn && g.eval('task')(id)) fn(id, true); } catch (e) {} });
+        dels.forEach(function (k) { var id = k.slice(2); try { if (fn && g.eval('task')(id)) fn(id, false); } catch (e) {} });
+      }
+    });
+  }
+
+  /* ---------- ForgeML schedule: state.done[id] = hours, completedOn[id] ---------- */
+  function forgeSchedule() {
+    var KEY = 'forgeml-schedule-v1';
+    var get = function () { try { return g.eval('state'); } catch (e) { return jget(KEY, {}); } };
+    var model = function (id) { try { return g.eval('curModel')().tasks.find(function (t) { return t.id === id; }) || null; } catch (e) { return null; } };
+    var estOf = function (s, id) { var t = model(id); return t ? t.est : null; };
+    link({
+      cats: ['proj'], nativeKeys: [KEY],
+      readNative: function () {
+        var s = get(), r = {};
+        var M = null; try { M = g.eval('curModel')(); } catch (e) {}
+        (M ? M.tasks : []).forEach(function (t) { if (t.isDone) r['F:' + t.id] = (s.completedOn && s.completedOn[t.id]) || today(); });
+        return r;
+      },
+      readShared: function () { return flat('proj', 'F:'); },
+      addShared: function (k, v, mig) { if (mig) setFlat('proj', k, v || today()); else A.task(k, true, v); },
+      delShared: function (k) { A.task(k, false); },
+      writeNative: function (adds, dels) {
+        var s = get(), fn = typeof g.setDone === 'function' ? g.setDone : null; if (!fn) return;
+        keys(adds).forEach(function (k) {
+          var id = k.slice(2), e = estOf(s, id); if (e == null) return;
+          try { fn(id, e); } catch (x) {}
+          // setDone() clamps to the pre-150 estimate; finish the task at the 150-plan estimate the page shows
+          var t = model(id); if (t && !t.isDone) { s.done[id] = e; s.completedOn = s.completedOn || {}; s.completedOn[id] = adds[k] || today(); }
+        });
+        dels.forEach(function (k) { var id = k.slice(2); if (estOf(s, id) != null) try { fn(id, 0); } catch (x) {} });
+        try { if (typeof g.save === 'function') g.save(); if (typeof g.render === 'function') g.render(); } catch (x) {}
+      }
+    });
+  }
+
+  /* ---------- progress chips next to links to learning pages ---------- */
+  var FILES = {};
+  function levelsDone(slug) { var lv = A.read('levels'), n = 0; for (var L = 0; L <= 4; L++) if (lv[slug + '|L' + L]) n++; return n; }
+  function decorate() {
+    if (CFG.noChips) return;
+    var lv = A.read('levels'), items = A.read('items');
+    var cnt = {}; keys(items).forEach(function (k) { var s = k.split('|')[0]; cnt[s] = (cnt[s] || 0) + 1; });
+    var as = document.querySelectorAll('a[href$=".html"],a[href*=".html#"]');
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i], href = a.getAttribute('href') || '';
+      if (/^https?:/.test(href) || a.closest('#ainfra-bar') || a.querySelector('.ainfra-chip')) { if (a.querySelector('.ainfra-chip')) upd(a); continue; }
+      var s = slugOfFile(href);
+      if (/^(dashboard|learning library|study map|index|schedule)$/.test(s)) continue;
+      var c = document.createElement('span'); c.className = 'ainfra-chip'; c.dataset.s = s; a.appendChild(c); upd(a);
+    }
+    function upd(a) {
+      var c = a.querySelector('.ainfra-chip'), s = c.dataset.s, n = 0;
+      for (var L = 0; L <= 4; L++) if (lv[s + '|L' + L]) n++;
+      var it = cnt[s] || 0;
+      var t = (n ? 'L' + n + '/5' : '') + (it ? (n ? ' · ' : '') + it + ' done' : '');
+      c.textContent = t; c.hidden = !t; c.title = 'Your progress on this page';
+    }
+  }
+  var decT = 0;
+  function decorateSoon() { clearTimeout(decT); decT = setTimeout(decorate, 120); }
+  function chipsCss() {
+    var st = document.createElement('style');
+    st.textContent = '.ainfra-chip{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font:600 10.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,currentColor 12%,transparent);vertical-align:1px;text-decoration:none;white-space:nowrap}.ainfra-chip[hidden]{display:none}';
+    document.head.appendChild(st);
+  }
+
+  function start() {
+    try {
+      if (CFG.kind === 'skill') skillPage();
+      else if (CFG.kind === 'library') library();
+      else if (CFG.kind === 'studymap') studymap();
+      else if (CFG.kind === 'sprint') sprint();
+      else if (CFG.kind === 'lab') labSchedule();
+      else if (CFG.kind === 'forgeml') forgeSchedule();
+    } catch (e) { console.error('ainfra bridge', e); }
+    if (CFG.kind !== 'skill') { chipsCss(); decorate(); if (g.MutationObserver) new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!(m[i].target.classList && m[i].target.classList.contains('ainfra-chip'))) { decorateSoon(); return; } }).observe(document.body, { childList: true, subtree: true }); }
+    A.mountBar({ dashboard: CFG.dashboard || 'Dashboard.html', onImport: function () { links.forEach(function (l) { l.onShared(); }); } });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})(window);
+
+</script>
+<!-- ainfra-sync:end -->
+</body>
+</html>
