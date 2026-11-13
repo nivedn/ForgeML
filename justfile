@@ -1,0 +1,28 @@
+llvm_prefix := env("LLVM_PREFIX", `brew --prefix llvm`)
+
+# list recipes
+default:
+    @just --list
+
+# one-time (or after editing a CMakeLists.txt): configure the C++ build
+configure:
+    cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DMLIR_DIR="{{llvm_prefix}}/lib/cmake/mlir" -DLLVM_DIR="{{llvm_prefix}}/lib/cmake/llvm" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+# build forge-opt
+build:
+    cmake --build build
+
+# ruff + format check + mypy
+lint:
+    cd python && uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src
+
+# importer unit tests
+pytest:
+    cd python && uv run pytest -q
+
+# dialect tests (rebuilds first so the binary is never stale)
+lit: build
+    uv run --project python lit test
+
+# everything
+check: build lint pytest lit
