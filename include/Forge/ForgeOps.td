@@ -21,6 +21,7 @@ def Forge_TransposeOp : Forge_Op<"transpose", [Pure]> {
   let arguments = (ins AnyTensor:$input);
   let results = (outs AnyTensor:$result);
   let assemblyFormat = "$input attr-dict `:` functional-type($input, $result)";
+  let hasVerifier = 1;
 }
 
 def Forge_MatmulOp : Forge_Op<"matmul", [Pure]> {
@@ -28,9 +29,10 @@ def Forge_MatmulOp : Forge_Op<"matmul", [Pure]> {
   let arguments = (ins AnyTensor:$lhs, AnyTensor:$rhs);
   let results = (outs AnyTensor:$result);
   let assemblyFormat = "$lhs `,` $rhs attr-dict `:` functional-type(operands, results)";
+  let hasVerifier = 1;
 }
 
-def Forge_AddOp : Forge_Op<"add", [Pure]> {
+def Forge_AddOp : Forge_Op<"add", [Pure, ResultsBroadcastableShape, SameOperandsAndResultElementType]> {
   let summary = "Elementwise add";
   let arguments = (ins AnyTensor:$lhs, AnyTensor:$rhs);
   let results = (outs AnyTensor:$result);

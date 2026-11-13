@@ -1,4 +1,42 @@
 #include "Forge/ForgeOps.h"
 
+using namespace mlir;
+using namespace forge;
+
+LogicalResult TransposeOp::verify() {
+  auto in = dyn_cast<RankedTensorType>(getInput().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!in || !out)
+    return emitOpError("expects ranked tensor types");
+  if (in.getRank() != 2)
+    return emitOpError("expects a rank-2 operand, got rank ") << in.getRank();
+  if (in.getElementType() != out.getElementType())
+    return emitOpError("element types of operand and result must match");
+  if (out.getShape() != ArrayRef<int64_t>{in.getDimSize(1), in.getDimSize(0)})
+    return emitOpError("result shape must be the operand shape reversed");
+  return success();
+}
+
+LogicalResult MatmulOp::verify() {
+  auto lhs = dyn_cast<RankedTensorType>(getLhs().getType());
+  auto rhs = dyn_cast<RankedTensorType>(getRhs().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!lhs || !rhs || !out)
+    return emitOpError("expects ranked tensor types");
+  if (lhs.getRank() < 2 || rhs.getRank() != 2)
+    return emitOpError("expects lhs of rank >= 2 and rhs of rank 2");
+  if (lhs.getElementType() != rhs.getElementType() ||
+      lhs.getElementType() != out.getElementType())
+    return emitOpError("element types of lhs, rhs and result must match");
+  if (lhs.getShape().back() != rhs.getDimSize(0))
+    return emitOpError("inner dimensions do not agree: lhs has ")
+           << lhs.getShape().back() << ", rhs has " << rhs.getDimSize(0);
+  SmallVector<int64_t> expected(lhs.getShape());
+  expected.back() = rhs.getDimSize(1);
+  if (out.getShape() != ArrayRef<int64_t>(expected))
+    return emitOpError("result shape does not match lhs[..., M, K] x rhs[K, N]");
+  return success();
+}
+
 #define GET_OP_CLASSES
 #include "Forge/ForgeOps.cpp.inc"
