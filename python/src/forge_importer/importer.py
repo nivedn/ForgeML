@@ -36,17 +36,20 @@ def as_node(arg: object) -> torch.fx.Node:
         return arg
 
 
-def emit_matmul(node: torch.fx.Node, ctx: EmitContext) -> None:
+def node_type(node: torch.fx.Node) -> str:
+    return tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
 
-    args = node.args
-    lhs_node = as_node(args[0])
-    rhs_node = as_node(args[1])
+
+def fn_type(operands: list[str], result: str) -> str:
+    return f"({', '.join(operands)}) -> {result}"
+
+
+def emit_matmul(node: torch.fx.Node, ctx: EmitContext) -> None:
+    lhs_node = as_node(node.args[0])
+    rhs_node = as_node(node.args[1])
 
     ssa_matmul = ctx.fresh_ssa()
-    type_lhs_node = tensor_type(lhs_node.meta["val"].shape, lhs_node.meta["val"].dtype)
-    type_rhs_node = tensor_type(rhs_node.meta["val"].shape, rhs_node.meta["val"].dtype)
-    type_result_node = tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
-    signature = f"({type_lhs_node}, {type_rhs_node}) -> {type_result_node}"
+    signature = fn_type([node_type(lhs_node), node_type(rhs_node)], node_type(node))
     ctx.lines.append(
         f"{ssa_matmul} = forge.matmul {ctx.value_names[lhs_node.name]}, {ctx.value_names[rhs_node.name]} : {signature}"
     )
@@ -55,12 +58,13 @@ def emit_matmul(node: torch.fx.Node, ctx: EmitContext) -> None:
 
 
 def emit_add(node: torch.fx.Node, ctx: EmitContext) -> None:
-    args = node.args
+    lhs_node = as_node(node.args[0])
+    rhs_node = as_node(node.args[1])
 
     ssa_add = ctx.fresh_ssa()
-    type_str_add = tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
+    signature = fn_type([node_type(lhs_node), node_type(rhs_node)], node_type(node))
     ctx.lines.append(
-        f"{ssa_add} = forge.add {ctx.value_names[as_node(args[0]).name]}, {ctx.value_names[as_node(args[1]).name]} : {type_str_add}"
+        f"{ssa_add} = forge.add {ctx.value_names[lhs_node.name]}, {ctx.value_names[rhs_node.name]} : {signature}"
     )
 
     ctx.value_names[node.name] = ssa_add
@@ -70,37 +74,35 @@ def emit_linear(node: torch.fx.Node, ctx: EmitContext) -> None:
     args = node.args
     with_bias = len(args) > 2
 
-    ## matmul
     lhs_node = as_node(args[0])
     rhs_node = as_node(args[1])
-
-    type_lhs_node = tensor_type(lhs_node.meta["val"].shape, lhs_node.meta["val"].dtype)
-    type_rhs_node = tensor_type(rhs_node.meta["val"].shape, rhs_node.meta["val"].dtype)
+    type_result = node_type(node)
 
     ### Transpose Op
     transpose_rhs_node = torch.transpose(rhs_node.meta["val"], 0, 1)
-    type_rhs_node_transpose = tensor_type(
+    type_rhs_transpose = tensor_type(
         transpose_rhs_node.shape, rhs_node.meta["val"].dtype
     )
     ssa_transpose = ctx.fresh_ssa()
+    signature = fn_type([node_type(rhs_node)], type_rhs_transpose)
     ctx.lines.append(
-        f"{ssa_transpose} = forge.transpose {ctx.value_names[rhs_node.name]} : ({type_rhs_node}) -> {type_rhs_node_transpose}"
+        f"{ssa_transpose} = forge.transpose {ctx.value_names[rhs_node.name]} : {signature}"
     )
-    # ctx.value_names["transpose"] = ssa_transpose
 
+    ### Matmul Op
     ssa_matmul = ctx.fresh_ssa()
-    type_result_node = tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
-    signature = f"({type_lhs_node}, {type_rhs_node_transpose}) -> {type_result_node}"
+    signature = fn_type([node_type(lhs_node), type_rhs_transpose], type_result)
     ctx.lines.append(
         f"{ssa_matmul} = forge.matmul {ctx.value_names[lhs_node.name]}, {ssa_transpose} : {signature}"
     )
 
     if with_bias:
-        ## add
+        ### Add Op
+        bias_node = as_node(args[2])
         ssa_add = ctx.fresh_ssa()
-        type_str_add = tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
+        signature = fn_type([type_result, node_type(bias_node)], type_result)
         ctx.lines.append(
-            f"{ssa_add} = forge.add {ssa_matmul}, {ctx.value_names[as_node(args[2]).name]} : {type_str_add}"
+            f"{ssa_add} = forge.add {ssa_matmul}, {ctx.value_names[bias_node.name]} : {signature}"
         )
 
         ctx.value_names[node.name] = ssa_add
@@ -109,12 +111,9 @@ def emit_linear(node: torch.fx.Node, ctx: EmitContext) -> None:
 
 
 def emit_relu(node: torch.fx.Node, ctx: EmitContext) -> None:
-    args = node.args
-
     ssa_relu = ctx.fresh_ssa()
-    type_str_add = tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
     ctx.lines.append(
-        f"{ssa_relu} = forge.relu {ctx.value_names[as_node(args[0]).name]} : {type_str_add}"
+        f"{ssa_relu} = forge.relu {ctx.value_names[as_node(node.args[0]).name]} : {node_type(node)}"
     )
 
     ctx.value_names[node.name] = ssa_relu

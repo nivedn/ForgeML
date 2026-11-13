@@ -1,8 +1,8 @@
 """Tests for forge_importer.import_module.
 
 Exact-text golden tests pin the canonical models. Everything else is checked
-with `_assert_valid_ir`, a small stand-in for the MLIR verifier (forge-opt does
-not exist yet) that catches the bug class we hit before: a value declared with
+with `_assert_valid_ir`, a small stand-in for the MLIR verifier (forge-opt
+checks syntax and types but not shapes until T12) that catches the bug class we hit before: a value declared with
 one type and used as another, or a matmul whose shapes do not multiply.
 """
 
@@ -22,7 +22,7 @@ func.func @main(%arg0: tensor<8x10xf32>) -> tensor<8x32xf32> {
   %1 = forge.const dense<0.0> : tensor<32xf32>
   %2 = forge.transpose %0 : (tensor<32x10xf32>) -> tensor<10x32xf32>
   %3 = forge.matmul %arg0, %2 : (tensor<8x10xf32>, tensor<10x32xf32>) -> tensor<8x32xf32>
-  %4 = forge.add %3, %1 : tensor<8x32xf32>
+  %4 = forge.add %3, %1 : (tensor<8x32xf32>, tensor<32xf32>) -> tensor<8x32xf32>
   %5 = forge.relu %4 : tensor<8x32xf32>
   return %5 : tensor<8x32xf32>
 }
@@ -36,11 +36,11 @@ func.func @main(%arg0: tensor<8x10xf32>) -> tensor<8x4xf32> {
   %3 = forge.const dense<0.0> : tensor<4xf32>
   %4 = forge.transpose %0 : (tensor<16x10xf32>) -> tensor<10x16xf32>
   %5 = forge.matmul %arg0, %4 : (tensor<8x10xf32>, tensor<10x16xf32>) -> tensor<8x16xf32>
-  %6 = forge.add %5, %1 : tensor<8x16xf32>
+  %6 = forge.add %5, %1 : (tensor<8x16xf32>, tensor<16xf32>) -> tensor<8x16xf32>
   %7 = forge.relu %6 : tensor<8x16xf32>
   %8 = forge.transpose %2 : (tensor<4x16xf32>) -> tensor<16x4xf32>
   %9 = forge.matmul %7, %8 : (tensor<8x16xf32>, tensor<16x4xf32>) -> tensor<8x4xf32>
-  %10 = forge.add %9, %3 : tensor<8x4xf32>
+  %10 = forge.add %9, %3 : (tensor<8x4xf32>, tensor<4xf32>) -> tensor<8x4xf32>
   return %10 : tensor<8x4xf32>
 }
 """
@@ -51,7 +51,7 @@ func.func @main(%arg0: tensor<8x10xf32>) -> (tensor<8x4xf32>, tensor<8x4xf32>) {
   %1 = forge.const dense<0.0> : tensor<4xf32>
   %2 = forge.transpose %0 : (tensor<4x10xf32>) -> tensor<10x4xf32>
   %3 = forge.matmul %arg0, %2 : (tensor<8x10xf32>, tensor<10x4xf32>) -> tensor<8x4xf32>
-  %4 = forge.add %3, %1 : tensor<8x4xf32>
+  %4 = forge.add %3, %1 : (tensor<8x4xf32>, tensor<4xf32>) -> tensor<8x4xf32>
   %5 = forge.relu %4 : tensor<8x4xf32>
   return %5, %4 : tensor<8x4xf32>, tensor<8x4xf32>
 }
@@ -202,12 +202,17 @@ def _assert_valid_ir(text: str) -> None:
                 assert out == lhs[:-1] + [rhs[-1]], f"bad result shape: {line!r}"
             types[name] = out_type
         elif op == "add":
-            a = re.fullmatch(rf"(.+?) : ({_TENSOR_TYPE})", rest)
+            a = re.fullmatch(
+                rf"(%\w+), (%\w+) : \(({_TENSOR_TYPE}), ({_TENSOR_TYPE})\) -> ({_TENSOR_TYPE})",
+                rest,
+            )
             assert a, f"bad add: {line!r}"
-            lhs_name, rhs_name = a.group(1).split(", ")
-            result = a.group(2)
-            assert type_of(lhs_name) == result
-            rhs_dims, result_dims = _dims(type_of(rhs_name)), _dims(result)
+            lhs_name, rhs_name, lhs_type, rhs_type, result = a.groups()
+            assert [type_of(lhs_name), type_of(rhs_name)] == [lhs_type, rhs_type], (
+                f"operand types disagree with their definitions: {line!r}"
+            )
+            assert lhs_type == result
+            rhs_dims, result_dims = _dims(rhs_type), _dims(result)
             assert result_dims[len(result_dims) - len(rhs_dims) :] == rhs_dims, (
                 f"add operand is not broadcast-compatible: {line!r}"
             )
