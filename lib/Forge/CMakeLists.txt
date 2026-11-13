@@ -1,5 +1,6 @@
 add_mlir_dialect_library(MLIRForge
   ForgeDialect.cpp
+  ForgeOps.cpp
 
   DEPENDS
   MLIRForgeOpsIncGen
