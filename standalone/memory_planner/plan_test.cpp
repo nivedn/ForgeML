@@ -43,6 +43,12 @@ int main(int argc, char **argv) {
   CHECK((p.offset == Offsets{0, 0, 400, 800, 400, 0}));  // input, A, B, C, D, E
   CHECK(p.peak == 900);
 
+  // Linear scan on the same graph: A0 B400 C600 D700 E0, peak 1100. B's hole
+  // (400..600) is too small for D, so D goes past the end.
+  p = plan_linear_scan(g, 1);
+  CHECK((p.offset == Offsets{0, 0, 400, 600, 700, 0}));
+  CHECK(p.peak == 1100);
+
   // Same graph at alignment 64: sizes round up to 448, 256, 128, 448, 128.
   p = plan_greedy(g, 64);
   CHECK((p.offset == Offsets{0, 0, 448, 896, 448, 0}));

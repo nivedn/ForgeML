@@ -19,9 +19,22 @@ inline int64_t align_up(int64_t size, int64_t alignment) {
   return (size + alignment - 1) / alignment * alignment;
 }
 
-// Decision D3: greedy by size. Places the largest values first, each at the
-// lowest offset that avoids every already-placed value alive at the same time.
-// `alignment` must be >= 1.
-Plan plan_greedy(const Graph &g, int64_t alignment = 64);
+// The order in which values are handed to the placement rule.
+enum class Order {
+  BySizeDesc,  // largest first (greedy by size)
+  ByDef,       // in execution order (linear scan)
+};
+
+// Places each value at the lowest offset that avoids every already-placed value
+// alive at the same time, visiting values in `order`. `alignment` must be >= 1.
+Plan plan_first_fit(const Graph &g, int64_t alignment, Order order);
+
+// Decision D3: greedy by size is the planner. Linear scan is only the baseline.
+inline Plan plan_greedy(const Graph &g, int64_t alignment = 64) {
+  return plan_first_fit(g, alignment, Order::BySizeDesc);
+}
+inline Plan plan_linear_scan(const Graph &g, int64_t alignment = 64) {
+  return plan_first_fit(g, alignment, Order::ByDef);
+}
 
 }  // namespace planner

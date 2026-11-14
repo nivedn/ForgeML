@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra)
 
-add_library(planner graph.cpp liveness.cpp plan.cpp check.cpp)
+add_library(planner graph.cpp liveness.cpp plan.cpp check.cpp bench.cpp)
 target_include_directories(planner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 enable_testing()
@@ -27,3 +27,8 @@ add_test(NAME plan_test COMMAND plan_test ${CMAKE_CURRENT_SOURCE_DIR}/examples/w
 add_executable(check_test check_test.cpp)
 target_link_libraries(check_test PRIVATE planner)
 add_test(NAME check_test COMMAND check_test ${CMAKE_CURRENT_SOURCE_DIR}/examples/worked_example.graph)
+
+
+add_executable(bench bench.cpp)
+target_link_libraries(bench PRIVATE planner)
+add_test(NAME bench COMMAND bench)
