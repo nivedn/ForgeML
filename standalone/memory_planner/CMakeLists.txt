@@ -1,0 +1,14 @@
+cmake_minimum_required(VERSION 3.20)
+project(MemoryPlanner LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options(-Wall -Wextra)
+
+add_library(planner graph.cpp)
+target_include_directories(planner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+enable_testing()
+add_executable(graph_test graph_test.cpp)
+target_link_libraries(graph_test PRIVATE planner)
+add_test(NAME graph_test COMMAND graph_test ${CMAKE_CURRENT_SOURCE_DIR}/examples/worked_example.graph)

@@ -1,0 +1,8 @@
+# The worked example from docs/memory-planner-design.md.
+external input
+A = op input size=400
+B = op A size=200
+C = op B size=100
+D = op C A size=400
+E = op D size=100
+output E
