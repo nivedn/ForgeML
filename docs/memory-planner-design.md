@@ -57,7 +57,7 @@ Finding the best offsets is the NP-hard "dynamic storage allocation" problem, so
 
 **Algorithm (greedy by size).**
 1. Compute the interval and size of every planned value.
-2. Sort by size descending. Ties break on earlier `def`, then name, so the result is deterministic.
+2. Sort by size descending. Ties break on earlier `def` (every value has its own `def`, so this always decides), so the result is deterministic.
 3. For each value in that order: collect the already-placed values whose intervals conflict with it, sorted by offset. Start at offset 0 and slide past any conflicting range that blocks it. The first gap big enough is its offset.
 4. Peak = the highest `offset + size`.
 
@@ -105,7 +105,7 @@ I1 is the one that matters most: if it fails, two live tensors overwrite each ot
 - A graph output also read by a later op: `last_use` is the end of the program either way.
 - The same value returned twice (the importer allows it): planned once.
 - Zero-size values: skipped, with offset 0.
-- Two values of equal size and equal interval: the tiebreak keeps the plan deterministic.
+- Two values of equal size: the earlier `def` is placed first, so the plan is deterministic. (Equal intervals cannot happen: each op defines one value.)
 - A single-op graph, and a graph with no intermediates: peak 0.
 - Many tiny values mixed with one huge one.
 

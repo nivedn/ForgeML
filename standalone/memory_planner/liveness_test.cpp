@@ -77,6 +77,12 @@ int main(int argc, char **argv) {
   CHECK(intervals("external x\n").empty());
   CHECK(intervals("").empty());
 
+  // Conflict is inclusive at both ends: [0,3] and [3,4] share op 3.
+  CHECK(conflicts({0, 0, 3}, {1, 3, 4}));
+  CHECK(!conflicts({0, 0, 2}, {1, 3, 4}));
+  CHECK(conflicts({0, 0, 4}, {1, 2, 2}));  // one inside the other
+  CHECK(conflicts({1, 2, 2}, {0, 0, 4}));  // symmetric
+
   std::printf(failures ? "%d failure(s)\n" : "all liveness tests passed\n", failures);
   return failures ? 1 : 0;
 }
