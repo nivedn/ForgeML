@@ -5,8 +5,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra)
 
-add_library(planner graph.cpp liveness.cpp plan.cpp check.cpp bench.cpp)
-target_include_directories(planner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library(planner graph.cpp liveness.cpp plan.cpp check.cpp)
+target_include_directories(planner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
+# Tests and the benchmark only when built on its own, not when forge-opt links the library.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 
 enable_testing()
 add_executable(graph_test graph_test.cpp)
@@ -32,3 +35,5 @@ add_test(NAME check_test COMMAND check_test ${CMAKE_CURRENT_SOURCE_DIR}/examples
 add_executable(bench bench.cpp)
 target_link_libraries(bench PRIVATE planner)
 add_test(NAME bench COMMAND bench)
+
+endif()
