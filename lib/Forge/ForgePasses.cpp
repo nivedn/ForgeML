@@ -1,6 +1,7 @@
 #include "Forge/ForgePasses.h"
 
 #include "Forge/ForgeLiveness.h"
+#include "memory_planner/check.h"
 #include "mlir/Pass/Pass.h"
 
 using namespace mlir;
@@ -29,8 +30,63 @@ struct PrintLivenessPass
   }
 };
 
+// Plans the arena with the greedy-by-size allocator and records the result on the IR:
+// forge.offset and forge.size on every planned op, forge.arena_size and
+// forge.arena_alignment on the function. Weights and arguments stay outside the arena.
+struct MemoryPlanPass : PassWrapper<MemoryPlanPass, OperationPass<func::FuncOp>> {
+  MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(MemoryPlanPass)
+
+  // Options are not copyable, so the pass needs its own copy constructor.
+  MemoryPlanPass() = default;
+  MemoryPlanPass(const MemoryPlanPass &other) : PassWrapper(other) {}
+
+  Option<int64_t> alignment{*this, "alignment",
+                            llvm::cl::desc("Byte alignment of every buffer offset"),
+                            llvm::cl::init(64)};
+
+  StringRef getArgument() const final { return "forge-memory-plan"; }
+  StringRef getDescription() const final {
+    return "Assign every intermediate value an offset in one shared arena";
+  }
+
+  void runOnOperation() override {
+    func::FuncOp fn = getOperation();
+    if (alignment < 1) {
+      fn.emitError("alignment must be at least 1");
+      return signalPassFailure();
+    }
+    FailureOr<FuncLiveness> live = analyzeLiveness(fn);
+    if (failed(live))
+      return signalPassFailure();
+
+    planner::Plan plan = planner::plan_greedy(live->graph, alignment);
+    // Safety net: never hand out a plan whose live buffers overlap.
+    std::string problem = planner::check_plan(live->graph, plan, alignment);
+    if (!problem.empty()) {
+      fn.emitError("internal error, invalid memory plan: ") << problem;
+      return signalPassFailure();
+    }
+
+    Builder b(fn.getContext());
+    for (const planner::Interval &iv : live->intervals) {
+      Operation *op = live->ops[iv.def];
+      op->setAttr("forge.offset", b.getI64IntegerAttr(plan.offset[iv.value]));
+      op->setAttr("forge.size", b.getI64IntegerAttr(live->graph.values[iv.value].size));
+    }
+    fn->setAttr("forge.arena_size", b.getI64IntegerAttr(plan.peak));
+    fn->setAttr("forge.arena_alignment", b.getI64IntegerAttr(alignment));
+
+    fn.emitRemark() << "arena " << plan.peak << " bytes (no reuse "
+                    << planner::total_size(live->graph, alignment) << ", lower bound "
+                    << planner::lower_bound(live->graph, alignment) << ")";
+  }
+};
+
 } // namespace
 
-void registerForgePasses() { PassRegistration<PrintLivenessPass>(); }
+void registerForgePasses() {
+  PassRegistration<PrintLivenessPass>();
+  PassRegistration<MemoryPlanPass>();
+}
 
 } // namespace forge
