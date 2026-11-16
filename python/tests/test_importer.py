@@ -7,6 +7,7 @@ one type and used as another, or a matmul whose shapes do not multiply.
 """
 
 import re
+from pathlib import Path
 
 import pytest
 import torch
@@ -416,3 +417,27 @@ def test_output_depends_on_input_shape_not_input_values():
     assert import_module(model, torch.zeros(8, 10)) == import_module(
         model, torch.randn(8, 10) * 1000
     )
+
+
+# --- lit fixtures ----------------------------------------------------------
+
+# test/Forge/Inputs holds importer output that the lit tests feed to forge-opt.
+# If the importer changes, this fails until the files are regenerated.
+LIT_INPUTS = Path(__file__).resolve().parents[2] / "test" / "Forge" / "Inputs"
+
+
+@pytest.mark.parametrize(
+    ("name", "make_model"),
+    [
+        pytest.param(
+            "two_layer.mlir",
+            lambda: nn.Sequential(nn.Linear(10, 16), nn.ReLU(), nn.Linear(16, 4)),
+            id="two-layer",
+        ),
+        pytest.param("two_output.mlir", _TwoOutputs, id="two-output"),
+        pytest.param("input_and_result.mlir", _InputAndResult, id="input-and-result"),
+        pytest.param("same_value_twice.mlir", _SameValueTwice, id="same-value-twice"),
+    ],
+)
+def test_lit_input_matches_importer_output(name, make_model):
+    assert import_module(make_model(), _x(8, 10)) == (LIT_INPUTS / name).read_text()

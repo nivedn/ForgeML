@@ -50,4 +50,19 @@ func.func @no_intermediates(%x: tensor<4xf32>) -> tensor<4xf32> {
 // A64-LABEL: func.func @no_intermediates
 // A64-SAME: forge.arena_size = 0 : i64
 
+// -----
+
+// A returned weight is external: it is not planned, so the arena holds only the relu.
+// expected-remark@+1 {{arena 16 bytes (no reuse 16, lower bound 16)}}
+func.func @returns_weight(%x: tensor<4xf32>) -> (tensor<4xf32>, tensor<4xf32>) {
+  %w = forge.const dense<0.0> : tensor<4xf32>
+  %a = forge.relu %x : tensor<4xf32>
+  return %a, %w : tensor<4xf32>, tensor<4xf32>
+}
+
+// A1-LABEL: func.func @returns_weight
+// A1-SAME: forge.arena_size = 16 : i64
+// A64-LABEL: func.func @returns_weight
+// A64-SAME: forge.arena_size = 64 : i64    
+
 // BADALIGN: alignment must be at least 1
