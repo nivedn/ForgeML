@@ -193,6 +193,27 @@ def tensor_type(shape: torch.Size, dtype: torch.dtype) -> str:
     return f"tensor<{dims}x{dtype_str}>"
 
 
+def render_function(
+    ctx: EmitContext,
+    input_type: str,
+    output_names: list[str],
+    output_types: list[str],
+) -> str:
+    """The finished text: `func.func @main` around ctx.lines, then the resource trailer."""
+    types = ", ".join(output_types)
+    ctx.lines.append(f"return {', '.join(output_names)} : {types}")
+    header_output = f"({types})" if len(output_types) > 1 else types
+    body = "\n".join(f"  {line}" for line in ctx.lines)
+    text = f"func.func @main(%arg0: {input_type}) -> {header_output} {{\n{body}\n}}\n"
+    if ctx.resources:
+        entries = ",\n".join(f'      {k}: "{v}"' for k, v in ctx.resources.items())
+        text += (
+            "\n{-#\n  dialect_resources: {\n    builtin: {\n"
+            f"{entries}\n    }}\n  }}\n#-}}\n"
+        )
+    return text
+
+
 def import_module(model: torch.nn.Module, example_input: torch.Tensor) -> str:
     """Traces `model` and returns it as forge-dialect MLIR text."""
     exported = export(model, (example_input,))
@@ -223,32 +244,18 @@ def import_module(model: torch.nn.Module, example_input: torch.Tensor) -> str:
         elif node.op == "output":
             output_nodes = node.args[0]
 
-    type_outputs = []
+    output_types = []
     for out_node in output_nodes:
         if isinstance(out_node, torch.fx.Node):
-            type_output = tensor_type(
-                out_node.meta["val"].shape, out_node.meta["val"].dtype
+            output_types.append(
+                tensor_type(out_node.meta["val"].shape, out_node.meta["val"].dtype)
             )
-            type_outputs.append(type_output)
         else:
             raise UnsupportedOpError(f"non-tensor output: {out_node!r}")
 
-    names = ", ".join(ctx.value_names[o.name] for o in output_nodes)
-    types = ", ".join(type_outputs)
-
-    ctx.lines.append(f"return {names} : {types}")
-
-    if len(type_outputs) > 1:
-        header_output = f"({types})"
-    else:
-        header_output = types
-
-    body = "\n".join(f"  {line}" for line in ctx.lines)
-    mlir_text = f"func.func @main(%arg0: {input_nodes_type}) -> {header_output} {{\n{body}\n}}\n"
-    if ctx.resources:
-        entries = ",\n".join(f'      {k}: "{v}"' for k, v in ctx.resources.items())
-        mlir_text += (
-            "\n{-#\n  dialect_resources: {\n    builtin: {\n"
-            f"{entries}\n    }}\n  }}\n#-}}\n"
-        )
-    return mlir_text
+    return render_function(
+        ctx,
+        input_nodes_type,
+        [ctx.value_names[o.name] for o in output_nodes],
+        output_types,
+    )

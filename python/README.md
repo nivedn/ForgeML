@@ -36,12 +36,13 @@ func.func @main(%arg0: tensor<8x10xf32>) -> tensor<8x32xf32> {
 }
 ```
 
-The public API is two names:
+The public API is three names:
 
 | Name | What it is |
 |---|---|
-| `import_module(model, example_input) -> str` | Returns the MLIR text. The example input is run through the model once to trace it; only its shape and dtype matter, not its values. |
-| `UnsupportedOpError` | A `NotImplementedError` raised for anything outside the supported subset. |
+| `import_module(model, example_input) -> str` | Returns the MLIR text for a PyTorch model. The example input is run through the model once to trace it; only its shape and dtype matter, not its values. |
+| `import_onnx(model) -> str` | Returns the MLIR text for an ONNX model, given as a `ModelProto` or the path of a `.onnx` file. See [ONNX](#onnx). |
+| `UnsupportedOpError` | A `NotImplementedError` raised for anything outside the supported subset, by either importer. |
 
 ### Running an example file
 
@@ -92,9 +93,38 @@ func.func @main(%arg0: tensor<8x10xf32>) -> (tensor<8x4xf32>, tensor<8x4xf32>) {
 }
 ```
 
+## ONNX
+
+```python
+from forge_importer import import_onnx
+
+print(import_onnx("model.onnx"))
+```
+
+`import_onnx` produces the **same text** as `import_module` for the same model, weights included: the tests check that a hand-built ONNX two-layer MLP gives byte-for-byte the text of the PyTorch one.
+
+The tests also export the models in `examples/` with PyTorch's legacy exporter (`torch.onnx.export(..., dynamo=False, opset_version=17)`) and import them both ways:
+
+- **Linear with a bias** (`toy_mlp.py`, `mlp_two_output.py`) exports as `Gemm(transB=1)` and gives the same IR as the PyTorch importer. Only the resource names differ (`p_fc1_weight` against `fc1_weight`), and they are labels.
+- **Linear without a bias** (`linear.py`) exports as `MatMul` with the weight already transposed. The IR then has no `forge.transpose`, and its constant holds Wᵀ. That is exactly what folding the transpose at compile time would produce, so the model plans with a 1024-byte arena through ONNX against 2304 through PyTorch.
+
+The legacy exporter is the one in use. PyTorch's newer `torch.export`-based exporter (the default from 2.9) is not tested yet, and may name or arrange nodes differently. A test pins the op pattern the legacy exporter gives, so an upgrade that changes it fails there first.
+
+| ONNX op | Emitted as |
+|---|---|
+| `Gemm` with `transB=1` | `forge.transpose` of `B`, `forge.matmul`, then `forge.add` for `C` if there is one: the linear layer |
+| `Gemm` with `transB=0` | `forge.matmul`, then `forge.add` for `C` if there is one |
+| `MatMul` | `forge.matmul`; the right-hand side must be rank 2 |
+| `Add` | `forge.add` |
+| `Relu` | `forge.relu` |
+| `Transpose` | `forge.transpose`; only a 2-D matrix with `perm=[1, 0]` (the default) |
+| initializers | `forge.const` with their real values, in the same three forms as [Weights](#weights) |
+
+It needs opset 11 or later, one graph input (initializers listed as inputs, as older files do, are not counted), `float32`, and static shapes: a dynamic dimension such as a `batch` parameter is an error. `Gemm` with `transA`, `alpha` or (with a bias) `beta` other than the defaults is an error, and so is any node from another domain. Initializer names such as `fc1.weight` are turned into valid, unique resource names (`fc1_weight`).
+
 ## Errors
 
-The importer never approximates. It raises `UnsupportedOpError`, with a message that names the problem:
+Both importers never approximate. It raises `UnsupportedOpError`, with a message that names the problem:
 
 | Cause | Message |
 |---|---|
@@ -102,6 +132,9 @@ The importer never approximates. It raises `UnsupportedOpError`, with a message 
 | A dtype other than `float32` | `unsupported dtype: torch.float64` |
 | A scalar where a tensor is expected, e.g. `x + 5` | `expected a tensor operand, got 5` |
 | A returned value that is not a tensor | `non-tensor output: None` |
+| An ONNX op not in the ONNX table | `onnx op Sigmoid` |
+| A dynamic dimension in an ONNX model | `'x' has a dynamic dimension; static shapes only` |
+| An ONNX model with an old opset | `opset 10 is older than 11` |
 
 ## Weights
 
