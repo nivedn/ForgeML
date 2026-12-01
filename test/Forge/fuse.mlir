@@ -119,6 +119,20 @@ func.func @commuted_add(%x: tensor<8x10xf32>, %w: tensor<10x32xf32>, %b: tensor<
 
 // -----
 
+// The add reads the matmul result twice. The second operand is then a matrix, not a bias
+// vector, so nothing is fused.
+// CHECK-LABEL: func.func @matmul_added_to_itself
+// CHECK: forge.matmul
+// CHECK: forge.add
+// CHECK-NOT: forge.linear
+func.func @matmul_added_to_itself(%x: tensor<8x10xf32>, %w: tensor<10x32xf32>) -> tensor<8x32xf32> {
+  %m = forge.matmul %x, %w : (tensor<8x10xf32>, tensor<10x32xf32>) -> tensor<8x32xf32>
+  %s = forge.add %m, %m : (tensor<8x32xf32>, tensor<8x32xf32>) -> tensor<8x32xf32>
+  return %s : tensor<8x32xf32>
+}
+
+// -----
+
 // A relu straight after a matmul (no add) is left alone.
 // CHECK-LABEL: func.func @relu_after_matmul
 // CHECK: forge.matmul
