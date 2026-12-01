@@ -1,0 +1,264 @@
+{
+ "machine": {
+  "mxu_int8_k": 2,
+  "int8_bytes": 1
+ },
+ "perf": [
+  {
+   "model": "mnist-mlp",
+   "batch": 1,
+   "f32": {
+    "cycles": 36357,
+    "dma_bytes": 946832,
+    "mxu_busy": 8288,
+    "vpu_busy": 53,
+    "sram_peak": 150080,
+    "mxu_utilisation": 0.006306
+   },
+   "int8": {
+    "cycles": 11386,
+    "dma_bytes": 243416,
+    "mxu_busy": 3808,
+    "vpu_busy": 127,
+    "sram_peak": 239168,
+    "mxu_utilisation": 0.010067
+   },
+   "int8_same_rate": {
+    "cycles": 15030,
+    "dma_bytes": 243416,
+    "mxu_busy": 7520,
+    "vpu_busy": 127,
+    "sram_peak": 239168,
+    "mxu_utilisation": 0.015253
+   },
+   "speedup": 3.1931319163885474,
+   "dma_ratio": 0.2570846781688832,
+   "max_error": 0.0019424930214881897,
+   "mean_error": 0.0008648749208077788,
+   "output_range": 0.134111225605011
+  },
+  {
+   "model": "mnist-mlp",
+   "batch": 64,
+   "f32": {
+    "cycles": 50118,
+    "dma_bytes": 1340456,
+    "mxu_busy": 15712,
+    "vpu_busy": 818,
+    "sram_peak": 250880,
+    "mxu_utilisation": 0.292749
+   },
+   "int8": {
+    "cycles": 28410,
+    "dma_bytes": 590672,
+    "mxu_busy": 7520,
+    "vpu_busy": 2428,
+    "sram_peak": 465920,
+    "mxu_utilisation": 0.258219
+   },
+   "int8_same_rate": {
+    "cycles": 35808,
+    "dma_bytes": 590672,
+    "mxu_busy": 14944,
+    "vpu_busy": 2428,
+    "sram_peak": 465920,
+    "mxu_utilisation": 0.409741
+   },
+   "speedup": 1.7640971488912356,
+   "dma_ratio": 0.44065004744654057,
+   "max_error": 0.005393616855144501,
+   "mean_error": 0.0014780763303861022,
+   "output_range": 0.30870291590690613
+  },
+  {
+   "model": "ffn-512",
+   "batch": 8,
+   "f32": {
+    "cycles": 284540,
+    "dma_bytes": 8562688,
+    "mxu_busy": 68096,
+    "vpu_busy": 600,
+    "sram_peak": 591872,
+    "mxu_utilisation": 0.057581
+   },
+   "int8": {
+    "cycles": 86884,
+    "dma_bytes": 2191360,
+    "mxu_busy": 35328,
+    "vpu_busy": 1272,
+    "sram_peak": 262400,
+    "mxu_utilisation": 0.094287
+   },
+   "int8_same_rate": {
+    "cycles": 88164,
+    "dma_bytes": 2191360,
+    "mxu_busy": 68096,
+    "vpu_busy": 1272,
+    "sram_peak": 262400,
+    "mxu_utilisation": 0.185835
+   },
+   "speedup": 3.2749413010450716,
+   "dma_ratio": 0.2559196364506099,
+   "max_error": 0.014685094356536865,
+   "mean_error": 0.00304416473954916,
+   "output_range": 0.8653342127799988
+  },
+  {
+   "model": "ffn-512",
+   "batch": 128,
+   "f32": {
+    "cycles": 377660,
+    "dma_bytes": 11020288,
+    "mxu_busy": 264704,
+    "vpu_busy": 9240,
+    "sram_peak": 1662976,
+    "mxu_utilisation": 0.694127
+   },
+   "int8": {
+    "cycles": 181604,
+    "dma_bytes": 3362816,
+    "mxu_busy": 134144,
+    "vpu_busy": 19544,
+    "sram_peak": 1785856,
+    "mxu_utilisation": 0.721746
+   },
+   "int8_same_rate": {
+    "cycles": 309604,
+    "dma_bytes": 3362816,
+    "mxu_busy": 265216,
+    "vpu_busy": 19544,
+    "sram_peak": 1785856,
+    "mxu_utilisation": 0.846707
+   },
+   "speedup": 2.079579744939539,
+   "dma_ratio": 0.30514774205538003,
+   "max_error": 0.01747831702232361,
+   "mean_error": 0.003059078473597765,
+   "output_range": 1.119631052017212
+  },
+  {
+   "model": "ffn-1024",
+   "batch": 256,
+   "f32": {
+    "cycles": 2300324,
+    "dma_bytes": 47206400,
+    "mxu_busy": 2105344,
+    "vpu_busy": 36936,
+    "sram_peak": 2428928,
+    "mxu_utilisation": 0.911677
+   },
+   "int8": {
+    "cycles": 1244504,
+    "dma_bytes": 16031744,
+    "mxu_busy": 1064960,
+    "vpu_busy": 78128,
+    "sram_peak": 1757184,
+    "mxu_utilisation": 0.842565
+   },
+   "int8_same_rate": {
+    "cycles": 2274648,
+    "dma_bytes": 16031744,
+    "mxu_busy": 2113536,
+    "vpu_busy": 78128,
+    "sram_peak": 1757184,
+    "mxu_utilisation": 0.921968
+   },
+   "speedup": 1.848386184375462,
+   "dma_ratio": 0.33960954446854663,
+   "max_error": 0.018921107053756714,
+   "mean_error": 0.0033367634750902653,
+   "output_range": 1.098793625831604
+  }
+ ],
+ "accuracy": {
+  "task": {
+   "classes": 10,
+   "features": 784,
+   "noise": 8.0,
+   "train": 4000,
+   "test": 4000
+  },
+  "float_accuracy": 0.89025,
+  "output_range": 26.07844352722168,
+  "int8": {
+   "calibration_samples": 256,
+   "accuracy": 0.89,
+   "agreement": 0.99675,
+   "max_logit_error": 0.7480983734130859,
+   "scales": [
+    0.29926934838294983,
+    0.1917034238576889,
+    0.1546144038438797
+   ]
+  },
+  "calibration": [
+   {
+    "calibration_samples": 1,
+    "accuracy": 0.8885,
+    "agreement": 0.995,
+    "max_logit_error": 4.390375137329102,
+    "scales": [
+     0.2691046893596649,
+     0.13515228033065796,
+     0.09460276365280151
+    ]
+   },
+   {
+    "calibration_samples": 4,
+    "accuracy": 0.8895,
+    "agreement": 0.9955,
+    "max_logit_error": 2.6110172271728516,
+    "scales": [
+     0.2691046893596649,
+     0.1368168592453003,
+     0.11364339292049408
+    ]
+   },
+   {
+    "calibration_samples": 16,
+    "accuracy": 0.8895,
+    "agreement": 0.9965,
+    "max_logit_error": 1.4440937042236328,
+    "scales": [
+     0.2691046893596649,
+     0.16363798081874847,
+     0.13250143826007843
+    ]
+   },
+   {
+    "calibration_samples": 64,
+    "accuracy": 0.8905,
+    "agreement": 0.997,
+    "max_logit_error": 1.0694408416748047,
+    "scales": [
+     0.2802537679672241,
+     0.1831468641757965,
+     0.14291580021381378
+    ]
+   },
+   {
+    "calibration_samples": 256,
+    "accuracy": 0.89,
+    "agreement": 0.99675,
+    "max_logit_error": 0.7480983734130859,
+    "scales": [
+     0.29926934838294983,
+     0.1917034238576889,
+     0.1546144038438797
+    ]
+   },
+   {
+    "calibration_samples": 1024,
+    "accuracy": 0.89,
+    "agreement": 0.996,
+    "max_logit_error": 0.3328232765197754,
+    "scales": [
+     0.3159697949886322,
+     0.21130624413490295,
+     0.19104522466659546
+    ]
+   }
+  ],
+  "simulator_checked_samples": 64
+ }
+}

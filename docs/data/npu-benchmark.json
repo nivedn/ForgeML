@@ -1,0 +1,769 @@
+{
+ "machine": {
+  "peak_flops_per_cycle": 2048,
+  "dma_bytes_per_cycle": 32,
+  "ridge": 64.0,
+  "clock_hz": 1000000000.0
+ },
+ "roofline_shape": [
+  512,
+  512,
+  512
+ ],
+ "roofline": [
+  {
+   "tile": [
+    32,
+    32,
+    32
+   ],
+   "buffers": 1,
+   "cycles": 2188288,
+   "mxu_utilisation": 0.059897,
+   "sram_peak": 12288,
+   "dma_bytes": 34603008,
+   "ops": 12544,
+   "busy": {
+    "dma": 1926144,
+    "mxu": 262144,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 7.757575757575758,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 1081344.0,
+   "bound": "memory",
+   "flops_per_cycle": 122.66916237716426,
+   "efficiency": 0.4941506785212915,
+   "seconds": 0.002188288
+  },
+  {
+   "tile": [
+    32,
+    32,
+    32
+   ],
+   "buffers": 2,
+   "cycles": 1926208,
+   "mxu_utilisation": 0.068047,
+   "sram_peak": 24576,
+   "dma_bytes": 34603008,
+   "ops": 12544,
+   "busy": {
+    "dma": 1926144,
+    "mxu": 262144,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 7.757575757575758,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 1081344.0,
+   "bound": "memory",
+   "flops_per_cycle": 139.35953749543143,
+   "efficiency": 0.5613848556334519,
+   "seconds": 0.001926208
+  },
+  {
+   "tile": [
+    64,
+    64,
+    64
+   ],
+   "buffers": 1,
+   "cycles": 813312,
+   "mxu_utilisation": 0.161158,
+   "sram_peak": 49152,
+   "dma_bytes": 17825792,
+   "ops": 1600,
+   "busy": {
+    "dma": 665856,
+    "mxu": 147456,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 15.058823529411764,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 557056.0,
+   "bound": "memory",
+   "flops_per_cycle": 330.0522505508341,
+   "efficiency": 0.6849228832231665,
+   "seconds": 0.000813312
+  },
+  {
+   "tile": [
+    64,
+    64,
+    64
+   ],
+   "buffers": 2,
+   "cycles": 666144,
+   "mxu_utilisation": 0.196762,
+   "sram_peak": 98304,
+   "dma_bytes": 17825792,
+   "ops": 1600,
+   "busy": {
+    "dma": 665856,
+    "mxu": 147456,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 15.058823529411764,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 557056.0,
+   "bound": "memory",
+   "flops_per_cycle": 402.96911178363837,
+   "efficiency": 0.8362396118556948,
+   "seconds": 0.000666144
+  },
+  {
+   "tile": [
+    128,
+    128,
+    32
+   ],
+   "buffers": 1,
+   "cycles": 486976,
+   "mxu_utilisation": 0.269155,
+   "sram_peak": 98304,
+   "dma_bytes": 9437184,
+   "ops": 784,
+   "busy": {
+    "dma": 347712,
+    "mxu": 139264,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 28.444444444444443,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 294912.0,
+   "bound": "memory",
+   "flops_per_cycle": 551.2293336837955,
+   "efficiency": 0.6055986331975293,
+   "seconds": 0.000486976
+  },
+  {
+   "tile": [
+    128,
+    128,
+    32
+   ],
+   "buffers": 2,
+   "cycles": 348256,
+   "mxu_utilisation": 0.376367,
+   "sram_peak": 196608,
+   "dma_bytes": 9437184,
+   "ops": 784,
+   "busy": {
+    "dma": 347712,
+    "mxu": 139264,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 28.444444444444443,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 294912.0,
+   "bound": "memory",
+   "flops_per_cycle": 770.7992281540016,
+   "efficiency": 0.84682532389966,
+   "seconds": 0.000348256
+  },
+  {
+   "tile": [
+    128,
+    128,
+    128
+   ],
+   "buffers": 1,
+   "cycles": 442432,
+   "mxu_utilisation": 0.296253,
+   "sram_peak": 196608,
+   "dma_bytes": 9437184,
+   "ops": 208,
+   "busy": {
+    "dma": 309312,
+    "mxu": 133120,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 28.444444444444443,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 294912.0,
+   "bound": "memory",
+   "flops_per_cycle": 606.7270360190945,
+   "efficiency": 0.6665702300014466,
+   "seconds": 0.000442432
+  },
+  {
+   "tile": [
+    128,
+    128,
+    128
+   ],
+   "buffers": 2,
+   "cycles": 311392,
+   "mxu_utilisation": 0.420923,
+   "sram_peak": 393216,
+   "dma_bytes": 9437184,
+   "ops": 208,
+   "busy": {
+    "dma": 309312,
+    "mxu": 133120,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 28.444444444444443,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 294912.0,
+   "bound": "memory",
+   "flops_per_cycle": 862.0499434796013,
+   "efficiency": 0.9470763539204604,
+   "seconds": 0.000311392
+  },
+  {
+   "tile": [
+    256,
+    256,
+    32
+   ],
+   "buffers": 1,
+   "cycles": 310160,
+   "mxu_utilisation": 0.422595,
+   "sram_peak": 327680,
+   "dma_bytes": 5242880,
+   "ops": 196,
+   "busy": {
+    "dma": 177040,
+    "mxu": 133120,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 51.2,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 163840.0,
+   "bound": "memory",
+   "flops_per_cycle": 865.474129481558,
+   "efficiency": 0.5282434872323962,
+   "seconds": 0.00031016
+  },
+  {
+   "tile": [
+    256,
+    256,
+    32
+   ],
+   "buffers": 2,
+   "cycles": 179120,
+   "mxu_utilisation": 0.731755,
+   "sram_peak": 655360,
+   "dma_bytes": 5242880,
+   "ops": 196,
+   "busy": {
+    "dma": 177040,
+    "mxu": 133120,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 51.2,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 163840.0,
+   "bound": "memory",
+   "flops_per_cycle": 1498.6347476552032,
+   "efficiency": 0.9146940598481464,
+   "seconds": 0.00017912
+  },
+  {
+   "tile": [
+    256,
+    256,
+    256
+   ],
+   "buffers": 1,
+   "cycles": 297168,
+   "mxu_utilisation": 0.44107,
+   "sram_peak": 786432,
+   "dma_bytes": 5242880,
+   "ops": 28,
+   "busy": {
+    "dma": 165840,
+    "mxu": 131328,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 51.2,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 163840.0,
+   "bound": "memory",
+   "flops_per_cycle": 903.312119743714,
+   "efficiency": 0.5513379637107629,
+   "seconds": 0.000297168
+  },
+  {
+   "tile": [
+    256,
+    256,
+    256
+   ],
+   "buffers": 2,
+   "cycles": 182256,
+   "mxu_utilisation": 0.719164,
+   "sram_peak": 1572864,
+   "dma_bytes": 5242880,
+   "ops": 28,
+   "busy": {
+    "dma": 165840,
+    "mxu": 131328,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 51.2,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 163840.0,
+   "bound": "memory",
+   "flops_per_cycle": 1472.8483890790976,
+   "efficiency": 0.8989553156000352,
+   "seconds": 0.000182256
+  },
+  {
+   "tile": [
+    512,
+    512,
+    32
+   ],
+   "buffers": 1,
+   "cycles": 233188,
+   "mxu_utilisation": 0.562087,
+   "sram_peak": 1179648,
+   "dma_bytes": 3145728,
+   "ops": 49,
+   "busy": {
+    "dma": 101604,
+    "mxu": 131584,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 85.33333333333333,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 98304.0,
+   "bound": "compute",
+   "flops_per_cycle": 1151.1546734823405,
+   "efficiency": 0.5620872429112991,
+   "seconds": 0.000233188
+  },
+  {
+   "tile": [
+    512,
+    512,
+    32
+   ],
+   "buffers": 2,
+   "cycles": 168748,
+   "mxu_utilisation": 0.776732,
+   "sram_peak": 1310720,
+   "dma_bytes": 3145728,
+   "ops": 49,
+   "busy": {
+    "dma": 101604,
+    "mxu": 131584,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 85.33333333333333,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 98304.0,
+   "bound": "compute",
+   "flops_per_cycle": 1590.747481451632,
+   "efficiency": 0.7767321686775547,
+   "seconds": 0.000168748
+  },
+  {
+   "tile": [
+    512,
+    512,
+    64
+   ],
+   "buffers": 1,
+   "cycles": 231332,
+   "mxu_utilisation": 0.566597,
+   "sram_peak": 1310720,
+   "dma_bytes": 3145728,
+   "ops": 25,
+   "busy": {
+    "dma": 100004,
+    "mxu": 131328,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 85.33333333333333,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 98304.0,
+   "bound": "compute",
+   "flops_per_cycle": 1160.390503691664,
+   "efficiency": 0.5665969256306953,
+   "seconds": 0.000231332
+  },
+  {
+   "tile": [
+    512,
+    512,
+    64
+   ],
+   "buffers": 2,
+   "cycles": 172588,
+   "mxu_utilisation": 0.75945,
+   "sram_peak": 1572864,
+   "dma_bytes": 3145728,
+   "ops": 25,
+   "busy": {
+    "dma": 100004,
+    "mxu": 131328,
+    "vpu": 0,
+    "host": 0
+   },
+   "flops": 268435456,
+   "intensity": 85.33333333333333,
+   "compute_cycles": 131072.0,
+   "dma_cycles": 98304.0,
+   "bound": "compute",
+   "flops_per_cycle": 1555.3541150022018,
+   "efficiency": 0.7594502514659188,
+   "seconds": 0.000172588
+  }
+ ],
+ "models": [
+  {
+   "model": "mnist-mlp",
+   "batch": 1,
+   "cycles": 36357,
+   "one_buffer_cycles": 44027,
+   "mxu_utilisation": 0.006306,
+   "sram_peak": 150080,
+   "one_buffer_sram_peak": 132608,
+   "dma_bytes": 946832,
+   "macs": 234752,
+   "ops": 92,
+   "busy": {
+    "dma": 35686,
+    "mxu": 8288,
+    "vpu": 53,
+    "host": 0
+   },
+   "layers": [
+    {
+     "op": "forge.linear#0",
+     "span": 34646,
+     "busy": {
+      "dma": 30450,
+      "mxu": 7072,
+      "vpu": 24,
+      "host": 0
+     },
+     "macs": 200704,
+     "dma_bytes": 808000,
+     "sram_hi": 150080,
+     "intensity": 0.4967920792079208,
+     "bound": "memory"
+    },
+    {
+     "op": "forge.linear#1",
+     "span": 5652,
+     "busy": {
+      "dma": 4560,
+      "mxu": 1056,
+      "vpu": 20,
+      "host": 0
+     },
+     "macs": 32768,
+     "dma_bytes": 133120,
+     "sram_hi": 150016,
+     "intensity": 0.49230769230769234,
+     "bound": "memory"
+    },
+    {
+     "op": "forge.linear#2",
+     "span": 1463,
+     "busy": {
+      "dma": 676,
+      "mxu": 160,
+      "vpu": 9,
+      "host": 0
+     },
+     "macs": 1280,
+     "dma_bytes": 5712,
+     "sram_hi": 137768,
+     "intensity": 0.4481792717086835,
+     "bound": "memory"
+    }
+   ],
+   "flops": 469504,
+   "intensity": 0.49586832722172464,
+   "compute_cycles": 229.25,
+   "dma_cycles": 29686.0,
+   "bound": "memory",
+   "flops_per_cycle": 12.91371675330748,
+   "efficiency": 0.8165140138075199,
+   "seconds": 3.6357e-05
+  },
+  {
+   "model": "mnist-mlp",
+   "batch": 64,
+   "cycles": 50118,
+   "one_buffer_cycles": 64564,
+   "mxu_utilisation": 0.292749,
+   "sram_peak": 250880,
+   "one_buffer_sram_peak": 229376,
+   "dma_bytes": 1340456,
+   "macs": 15024128,
+   "ops": 92,
+   "busy": {
+    "dma": 48034,
+    "mxu": 15712,
+    "vpu": 818,
+    "host": 0
+   },
+   "layers": [
+    {
+     "op": "forge.linear#0",
+     "span": 42836,
+     "busy": {
+      "dma": 38640,
+      "mxu": 13344,
+      "vpu": 528,
+      "host": 0
+     },
+     "macs": 12845056,
+     "dma_bytes": 1070080,
+     "sram_hi": 250880,
+     "intensity": 24.007655502392346,
+     "bound": "memory"
+    },
+    {
+     "op": "forge.linear#1",
+     "span": 11968,
+     "busy": {
+      "dma": 7584,
+      "mxu": 2080,
+      "vpu": 272,
+      "host": 0
+     },
+     "macs": 2097152,
+     "dma_bytes": 229888,
+     "sram_hi": 237568,
+     "intensity": 18.244988864142538,
+     "bound": "memory"
+    },
+    {
+     "op": "forge.linear#2",
+     "span": 5018,
+     "busy": {
+      "dma": 1810,
+      "mxu": 288,
+      "vpu": 18,
+      "host": 0
+     },
+     "macs": 81920,
+     "dma_bytes": 40488,
+     "sram_hi": 237056,
+     "intensity": 4.046631100573009,
+     "bound": "memory"
+    }
+   ],
+   "flops": 30048256,
+   "intensity": 22.41644335957316,
+   "compute_cycles": 14672.0,
+   "dma_cycles": 42034.0,
+   "bound": "memory",
+   "flops_per_cycle": 599.5501815714913,
+   "efficiency": 0.8387006664272317,
+   "seconds": 5.0118e-05
+  },
+  {
+   "model": "ffn-512",
+   "batch": 8,
+   "cycles": 284540,
+   "one_buffer_cycles": 352680,
+   "mxu_utilisation": 0.057581,
+   "sram_peak": 591872,
+   "one_buffer_sram_peak": 328704,
+   "dma_bytes": 8562688,
+   "macs": 16777216,
+   "ops": 247,
+   "busy": {
+    "dma": 283984,
+    "mxu": 68096,
+    "vpu": 600,
+    "host": 0
+   },
+   "layers": [
+    {
+     "op": "forge.linear#0",
+     "span": 139540,
+     "busy": {
+      "dma": 137288,
+      "mxu": 33280,
+      "vpu": 528,
+      "host": 0
+     },
+     "macs": 8388608,
+     "dma_bytes": 4284416,
+     "sram_hi": 591872,
+     "intensity": 3.915869980879541,
+     "bound": "memory"
+    },
+    {
+     "op": "forge.linear#1",
+     "span": 149400,
+     "busy": {
+      "dma": 146696,
+      "mxu": 34816,
+      "vpu": 72,
+      "host": 0
+     },
+     "macs": 8388608,
+     "dma_bytes": 4278272,
+     "sram_hi": 149504,
+     "intensity": 3.9214935375777884,
+     "bound": "memory"
+    }
+   ],
+   "flops": 33554432,
+   "intensity": 3.9186797416885915,
+   "compute_cycles": 16384.0,
+   "dma_cycles": 267584.0,
+   "bound": "memory",
+   "flops_per_cycle": 117.92518450832924,
+   "efficiency": 0.9404090813242426,
+   "seconds": 0.00028454
+  },
+  {
+   "model": "ffn-512",
+   "batch": 128,
+   "cycles": 377660,
+   "one_buffer_cycles": 634728,
+   "mxu_utilisation": 0.694127,
+   "sram_peak": 1662976,
+   "one_buffer_sram_peak": 1327104,
+   "dma_bytes": 11020288,
+   "macs": 268435456,
+   "ops": 247,
+   "busy": {
+    "dma": 360784,
+    "mxu": 264704,
+    "vpu": 9240,
+    "host": 0
+   },
+   "layers": [
+    {
+     "op": "forge.linear#0",
+     "span": 191764,
+     "busy": {
+      "dma": 175688,
+      "mxu": 131584,
+      "vpu": 8208,
+      "host": 0
+     },
+     "macs": 134217728,
+     "dma_bytes": 5513216,
+     "sram_hi": 1662976,
+     "intensity": 48.68945022288261,
+     "bound": "memory"
+    },
+    {
+     "op": "forge.linear#1",
+     "span": 234840,
+     "busy": {
+      "dma": 185096,
+      "mxu": 133120,
+      "vpu": 1032,
+      "host": 0
+     },
+     "macs": 134217728,
+     "dma_bytes": 5507072,
+     "sram_hi": 1638400,
+     "intensity": 48.74377091855708,
+     "bound": "memory"
+    }
+   ],
+   "flops": 536870912,
+   "intensity": 48.71659542835904,
+   "compute_cycles": 262144.0,
+   "dma_cycles": 344384.0,
+   "bound": "memory",
+   "flops_per_cycle": 1421.5720807075147,
+   "efficiency": 0.9118890006884499,
+   "seconds": 0.00037766
+  },
+  {
+   "model": "ffn-1024",
+   "batch": 256,
+   "cycles": 2300324,
+   "one_buffer_cycles": 3669680,
+   "mxu_utilisation": 0.911677,
+   "sram_peak": 2428928,
+   "one_buffer_sram_peak": 1212416,
+   "dma_bytes": 47206400,
+   "macs": 2147483648,
+   "ops": 787,
+   "busy": {
+    "dma": 1527400,
+    "mxu": 2105344,
+    "vpu": 36936,
+    "host": 0
+   },
+   "layers": [
+    {
+     "op": "forge.linear#0",
+     "span": 1213584,
+     "busy": {
+      "dma": 813344,
+      "mxu": 1052672,
+      "vpu": 32832,
+      "host": 0
+     },
+     "macs": 1073741824,
+     "dma_bytes": 25182208,
+     "sram_hi": 2428928,
+     "intensity": 85.27781392322707,
+     "bound": "compute"
+    },
+    {
+     "op": "forge.linear#1",
+     "span": 1141620,
+     "busy": {
+      "dma": 714056,
+      "mxu": 1052672,
+      "vpu": 4104,
+      "host": 0
+     },
+     "macs": 1073741824,
+     "dma_bytes": 22024192,
+     "sram_hi": 2424832,
+     "intensity": 97.50567230797843,
+     "bound": "compute"
+    }
+   ],
+   "flops": 4294967296,
+   "intensity": 90.98273318872018,
+   "compute_cycles": 2097152.0,
+   "dma_cycles": 1475200.0,
+   "bound": "compute",
+   "flops_per_cycle": 1867.114065670749,
+   "efficiency": 0.9116767898782954,
+   "seconds": 0.002300324
+  }
+ ]
+}

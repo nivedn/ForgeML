@@ -40,6 +40,14 @@ npusim:
     cmake --build build/npu_sim
     ctest --test-dir build/npu_sim --output-on-failure
 
+# the simulated NPU, measured: roofline and PyTorch models on the simulator; rewrites docs/data and docs/img (about 15 seconds)
+npubench: build
+    cd python && uv run forge-npu-benchmark
+
+# int8 against f32 on the simulated NPU: cycles, DMA bytes, accuracy; rewrites docs/data and docs/img (about 20 seconds)
+npuint8: build
+    cd python && uv run forge-npu-int8
+
 # KV-cache block allocator: build, run its tests, and leave kv_trace for the Python comparison with the reference model
 kvcache:
     cmake -S standalone/kv_cache -B build/kv_cache
@@ -64,3 +72,4 @@ memory: build
 
 # everything
 check: build kvcache lint pytest lit planner npusim
+

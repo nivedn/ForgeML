@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="t d">
+<title id="t">Simulated NPU roofline</title>
+<desc id="d">Each point is a program the compiler wrote, run on the simulator: achieved FLOP per cycle against FLOP per DDR byte, under the machine&#x27;s roofline. Points to the left of the ridge are limited by the bus, to the right by the matrix unit.</desc>
+<style>
+  svg { --fg: #1f2328; --muted: #656d76; --grid: #d0d7de; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --fg: #e6edf3; --muted: #9da7b3; --grid: #30363d; --bg: #0d1117; }
+  }
+  text { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; fill: var(--fg); font-size: 12px; }
+  .muted { fill: var(--muted); }
+  .title { font-size: 14px; font-weight: 600; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--muted); stroke-width: 1; }
+  .bg { fill: var(--bg); }
+</style>
+<rect class="bg" width="760" height="460"/>
+<text x="70" y="24" text-anchor="start" class="title">Simulated NPU: achieved FLOP per cycle against the roofline</text>
+<line class="grid" x1="70" y1="50" x2="70" y2="404"/>
+<text x="70" y="420" text-anchor="middle" class="muted">2</text>
+<line class="grid" x1="191.09" y1="50" x2="191.09" y2="404"/>
+<text x="191.09" y="420" text-anchor="middle" class="muted">8</text>
+<line class="grid" x1="312.18" y1="50" x2="312.18" y2="404"/>
+<text x="312.18" y="420" text-anchor="middle" class="muted">32</text>
+<line class="grid" x1="433.27" y1="50" x2="433.27" y2="404"/>
+<text x="433.27" y="420" text-anchor="middle" class="muted">128</text>
+<line class="grid" x1="554.36" y1="50" x2="554.36" y2="404"/>
+<text x="554.36" y="420" text-anchor="middle" class="muted">512</text>
+<line class="grid" x1="675.45" y1="50" x2="675.45" y2="404"/>
+<text x="675.45" y="420" text-anchor="middle" class="muted">2048</text>
+<line class="grid" x1="70" y1="404" x2="736" y2="404"/>
+<text x="62" y="408" text-anchor="end" class="muted">32</text>
+<line class="grid" x1="70" y1="353.43" x2="736" y2="353.43"/>
+<text x="62" y="357.43" text-anchor="end" class="muted">64</text>
+<line class="grid" x1="70" y1="302.86" x2="736" y2="302.86"/>
+<text x="62" y="306.86" text-anchor="end" class="muted">128</text>
+<line class="grid" x1="70" y1="252.29" x2="736" y2="252.29"/>
+<text x="62" y="256.29" text-anchor="end" class="muted">256</text>
+<line class="grid" x1="70" y1="201.71" x2="736" y2="201.71"/>
+<text x="62" y="205.71" text-anchor="end" class="muted">512</text>
+<line class="grid" x1="70" y1="151.14" x2="736" y2="151.14"/>
+<text x="62" y="155.14" text-anchor="end" class="muted">1024</text>
+<line class="grid" x1="70" y1="100.57" x2="736" y2="100.57"/>
+<text x="62" y="104.57" text-anchor="end" class="muted">2048</text>
+<line class="grid" x1="70" y1="50" x2="736" y2="50"/>
+<text x="62" y="54" text-anchor="end" class="muted">4096</text>
+<text x="403" y="448" text-anchor="middle" class="muted">FLOP per DDR byte (log scale)</text>
+<text x="16" y="227.0" class="muted" text-anchor="middle" transform="rotate(-90 16 227.0)">FLOP per cycle (log scale)</text>
+<polyline fill="none" stroke="var(--fg)" stroke-width="2" points="70,353.43 372.73,100.57 736,100.57"/>
+<text x="378.73" y="94.57" text-anchor="start">ridge 64 FLOP/byte, peak 2048 FLOP/cycle</text>
+<circle cx="188.4" cy="305.96" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="188.4" cy="296.65" r="5" fill="#0072B2"/>
+<text x="195.4" y="290.65" text-anchor="start" class="muted">32 x 32 x 32</text>
+<circle cx="246.34" cy="233.75" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="246.34" cy="219.19" r="5" fill="#0072B2"/>
+<text x="253.34" y="213.19" text-anchor="start" class="muted">64 x 64 x 64</text>
+<circle cx="301.89" cy="196.33" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="301.89" cy="171.87" r="5" fill="#0072B2"/>
+<text x="308.89" y="165.87" text-anchor="start" class="muted">128 x 128 x 32</text>
+<circle cx="301.89" cy="189.33" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="301.89" cy="163.7" r="5" fill="#0072B2"/>
+<text x="308.89" y="157.7" text-anchor="start" class="muted">128 x 128 x 128</text>
+<circle cx="353.24" cy="163.41" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="353.24" cy="123.36" r="5" fill="#0072B2"/>
+<text x="360.24" y="117.36" text-anchor="start" class="muted">256 x 256 x 32</text>
+<circle cx="353.24" cy="160.29" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="353.24" cy="124.62" r="5" fill="#0072B2"/>
+<text x="360.24" y="118.62" text-anchor="start" class="muted">256 x 256 x 256</text>
+<circle cx="397.86" cy="142.6" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="397.86" cy="119.01" r="5" fill="#0072B2"/>
+<text x="404.86" y="113.01" text-anchor="start" class="muted">512 x 512 x 32</text>
+<circle cx="397.86" cy="142.02" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<circle cx="397.86" cy="120.65" r="5" fill="#0072B2"/>
+<text x="404.86" y="114.65" text-anchor="start" class="muted">512 x 512 x 64</text>
+<rect x="-56.82" y="465.21" width="10" height="10" fill="#E69F00"/>
+<text x="-43.82" y="474.21" text-anchor="start" class="muted">mnist-mlp b1</text>
+<rect x="276.09" y="185.2" width="10" height="10" fill="#E69F00"/>
+<text x="289.09" y="194.2" text-anchor="start" class="muted">mnist-mlp b64</text>
+<rect x="123.75" y="303.84" width="10" height="10" fill="#E69F00"/>
+<text x="136.75" y="312.84" text-anchor="start" class="muted">ffn-512 b8</text>
+<rect x="343.89" y="122.21" width="10" height="10" fill="#E69F00"/>
+<text x="356.89" y="131.21" text-anchor="start" class="muted">ffn-512 b128</text>
+<rect x="398.46" y="102.32" width="10" height="10" fill="#E69F00"/>
+<text x="411.46" y="111.32" text-anchor="start" class="muted">ffn-1024 b256</text>
+<circle cx="510" cy="64" r="5" fill="#0072B2"/>
+<text x="522" y="68" text-anchor="start">512^3 matmul, two buffers, by tile</text>
+<circle cx="510" cy="82" r="5" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<text x="522" y="86" text-anchor="start">same, one buffer</text>
+<rect x="505" y="95" width="10" height="10" fill="#E69F00"/>
+<text x="522" y="104" text-anchor="start">compiled PyTorch models</text>
+</svg>

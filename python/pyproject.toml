@@ -18,6 +18,8 @@ forge-demo = "forge_importer.demo:main"
 forge-memory = "forge_importer.memory:main"
 forge-kv-workload = "forge_importer.kv_workload:main"
 forge-kv-benchmark = "forge_importer.kv_benchmark:main"
+forge-npu-benchmark = "forge_importer.npu_benchmark:main"
+forge-npu-int8 = "forge_importer.npu_int8:main"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
