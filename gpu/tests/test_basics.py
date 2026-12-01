@@ -4,7 +4,7 @@ import pytest
 import torch
 
 pytest.importorskip("triton")
-from kernels import basics, device  # noqa: E402
+from kernels import basics, device
 
 try:
     DEVICE = device()
@@ -23,7 +23,9 @@ def test_softmax_equals_torch_and_rows_sum_to_one(shape):
     x = 5 * torch.randn(*shape, device=DEVICE)
     out = basics.softmax(x)
     torch.testing.assert_close(out, torch.softmax(x, dim=-1), rtol=1e-5, atol=1e-6)
-    torch.testing.assert_close(out.sum(-1), torch.ones(shape[0], device=DEVICE), rtol=1e-5, atol=1e-5)
+    torch.testing.assert_close(
+        out.sum(-1), torch.ones(shape[0], device=DEVICE), rtol=1e-5, atol=1e-5
+    )
 
 
 def test_softmax_does_not_overflow_on_large_inputs():
@@ -31,7 +33,9 @@ def test_softmax_does_not_overflow_on_large_inputs():
     torch.testing.assert_close(basics.softmax(x), torch.softmax(x, dim=-1))
 
 
-@pytest.mark.parametrize("shape", [(32, 32, 32), (33, 17, 65), (100, 70, 90), (1, 40, 7)])
+@pytest.mark.parametrize(
+    "shape", [(32, 32, 32), (33, 17, 65), (100, 70, 90), (1, 40, 7)]
+)
 def test_matmul_equals_torch_on_shapes_that_do_not_divide_the_tile(shape):
     m, n, k = shape
     a, b = torch.randn(m, k, device=DEVICE), torch.randn(k, n, device=DEVICE)
