@@ -589,6 +589,11 @@ def _conv_net_model() -> nn.Module:
     return _counting(model)
 
 
+def _ragged_mlp_model() -> nn.Module:
+    """Sizes that no tile divides (40 rows in tiles of 16), with real weights."""
+    return _counting(nn.Sequential(nn.Linear(40, 48), nn.ReLU(), nn.Linear(48, 20)))
+
+
 def test_small_weights_are_written_out():
     text = import_module(_counting(nn.Linear(3, 2)), _x(1, 3))
     assert (
@@ -713,9 +718,14 @@ LIT_INPUTS = Path(__file__).resolve().parents[2] / "test" / "Forge" / "Inputs"
             "real_weights.mlir", lambda: _real_weights_model(), id="real-weights"
         ),
         pytest.param("conv_net.mlir", lambda: _conv_net_model(), id="conv-net"),
+        pytest.param("ragged_mlp.mlir", lambda: _ragged_mlp_model(), id="ragged-mlp"),
     ],
 )
 def test_lit_input_matches_importer_output(name, make_model):
-    shapes = {"real_weights.mlir": (3, 5), "conv_net.mlir": (1, 1, 8, 8)}
+    shapes = {
+        "real_weights.mlir": (3, 5),
+        "conv_net.mlir": (1, 1, 8, 8),
+        "ragged_mlp.mlir": (40, 40),
+    }
     x = _x(*shapes.get(name, (8, 10)))
     assert import_module(make_model(), x) == (LIT_INPUTS / name).read_text()

@@ -183,6 +183,8 @@ It uses upstream's tiling through `TilingInterface` (`scf::tileConsumerAndFusePr
 
 Producers of the matmul's *inputs* are not fused into the loops: the transposed weight and the im2col matrix are computed once, before them. Fused, the weight would be transposed again for every tile of rows. (Fusing im2col on purpose, so the matrix never exists in full, is T79.)
 
+**How the loops are checked.** `test/Forge/tiling_loops.mlir` pins, for thirteen sizes and tiles, which loops exist (one per dimension the tile does not cover, nested M, N, K, each from 0 to the dimension in steps of the tile) and which remainder maps `(d0) -> (-d0 + dimension, tile)` exist (exactly when the tile does not divide the dimension). `python/tests/test_tiling_coverage.py` is the invariant of T29 applied to the emitted IR: it reads the loops and maps back out of the text for 60 random sizes and tiles, replays them, and requires the tiles to be disjoint, in order, and to add up to the whole dimension. `test/Forge/importer_tiling.mlir` does the same on real importer output (a 40 x 40 MLP whose layers leave remainders in different dimensions).
+
 The bias the matmul accumulates onto is copied per tile, inside the loops, from a slice of the bias vector: the full M x N bias tensor is never built, and every tile starts from a tensor of its own (which bufferization needs to write a tile in place).
 
 **Limits.** Only `linalg.matmul` is tiled; a convolution that the pipeline left as `forge.conv2d` (a batch of two or more) has no tile and no loops. There is no interchange and there are no parallel (`scf.forall`) loops.
