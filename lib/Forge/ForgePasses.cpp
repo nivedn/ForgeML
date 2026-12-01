@@ -308,6 +308,7 @@ void registerForgePasses() {
   PassRegistration<FusePass>();
   PassRegistration<Im2ColPass>();
   PassRegistration<TilePass>();
+  registerQuantizePass();
   registerPass([] { return createConvertForgeToLinalgPass(); });
   registerPass([] { return createApplyTilingPass(); });
   registerPass([] { return createVectorizePass(); });

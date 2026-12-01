@@ -105,4 +105,46 @@ def Forge_Im2ColOp : Forge_Op<"im2col", [Pure]> {
   let hasVerifier = 1;
 }
 
+// INT8 (T80). Symmetric quantization: the value of an i8 `q` is `q * scale`, the zero point is 0,
+// and the range is [-127, 127] (-128 is never produced, so a negation cannot overflow).
+
+def Forge_QuantizeOp : Forge_Op<"quantize", [Pure]> {
+  let summary = "f32 to i8: round(clamp(x / scale, -127, 127))";
+  let description = [{
+    Rounds half to even (like `numpy.rint` and `torch.round`) after clamping to [-127, 127]. One
+    scale quantizes the whole tensor; several scales, one per index of `axis`, quantize per channel.
+    Every scale must be a finite number greater than zero.
+  }];
+  let arguments = (ins AnyTensor:$input, F32ArrayAttr:$scale, OptionalAttr<I64Attr>:$axis);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$input attr-dict `:` functional-type($input, $result)";
+  let hasVerifier = 1;
+}
+
+def Forge_DequantizeOp : Forge_Op<"dequantize", [Pure]> {
+  let summary = "i8 or i32 to f32: q * scale";
+  let description = [{
+    The product `q * scale` in f32, with the scales of `forge.quantize`. The i32 result of a
+    `forge.qmatmul` is dequantized with `scale = activation scale * weight scale` per output
+    channel (`axis` the last dimension).
+  }];
+  let arguments = (ins AnyTensor:$input, F32ArrayAttr:$scale, OptionalAttr<I64Attr>:$axis);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$input attr-dict `:` functional-type($input, $result)";
+  let hasVerifier = 1;
+}
+
+def Forge_QMatmulOp : Forge_Op<"qmatmul", [Pure]> {
+  let summary = "Integer matrix multiply: i8 x i8 accumulated exactly in i32";
+  let description = [{
+    `result[..., m, n] = sum over k of lhs[..., m, k] * rhs[k, n]`, with the products and the sum in
+    i32. The sum cannot overflow if K is at most 133,144 (127 * 127 * K must fit in 31 bits), which
+    the verifier checks.
+  }];
+  let arguments = (ins AnyTensor:$lhs, AnyTensor:$rhs);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$lhs `,` $rhs attr-dict `:` functional-type(operands, results)";
+  let hasVerifier = 1;
+}
+
 #endif // FORGE_OPS

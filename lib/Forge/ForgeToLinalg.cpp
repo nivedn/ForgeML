@@ -116,6 +116,118 @@ Value padSpatial(OpBuilder &b, Location loc, Value input, ArrayRef<int64_t> padd
                                low, low, zero, /*nofold=*/false);
 }
 
+// The scales of a quantize or dequantize as an input of the generic that applies them: a rank-1
+// constant indexed by the channel dimension, or nothing when one scale serves the tensor.
+struct Scales {
+  Value tensor;       // null for a single scale
+  AffineMap map;      // how the generic indexes it
+  float single = 1.0f;
+};
+
+Scales scalesOf(OpBuilder &b, Location loc, ArrayAttr attr, std::optional<int64_t> axis,
+                int64_t rank) {
+  SmallVector<float> values;
+  for (Attribute a : attr)
+    values.push_back(cast<FloatAttr>(a).getValue().convertToFloat());
+  if (values.size() == 1)
+    return {Value(), AffineMap(), values[0]};
+  auto type = RankedTensorType::get({static_cast<int64_t>(values.size())}, b.getF32Type());
+  Value tensor =
+      arith::ConstantOp::create(b, loc, DenseElementsAttr::get(type, ArrayRef<float>(values)));
+  AffineMap map = AffineMap::get(rank, 0, {getAffineDimExpr(*axis, b.getContext())}, b.getContext());
+  return {tensor, map, 1.0f};
+}
+
+// An elementwise generic over `input` (and the scales, if per channel) into `out`.
+Value scaledGeneric(OpBuilder &b, Location loc, Value input, Scales scales, RankedTensorType out,
+                    function_ref<Value(OpBuilder &, Location, Value x, Value scale)> body) {
+  RankedTensorType in = typeOf(input);
+  AffineMap id = b.getMultiDimIdentityMap(in.getRank());
+  SmallVector<Value> inputs{input};
+  SmallVector<AffineMap> maps{id};
+  if (scales.tensor) {
+    inputs.push_back(scales.tensor);
+    maps.push_back(scales.map);
+  }
+  maps.push_back(id);
+  SmallVector<utils::IteratorType> iterators(in.getRank(), utils::IteratorType::parallel);
+  return linalg::GenericOp::create(
+             b, loc, TypeRange{out}, inputs, ValueRange{emptyLike(b, loc, out)}, maps, iterators,
+             [&](OpBuilder &nested, Location l, ValueRange args) {
+               Value scale = scales.tensor
+                                 ? args[1]
+                                 : arith::ConstantOp::create(nested, l, nested.getF32FloatAttr(scales.single))
+                                       .getResult();
+               linalg::YieldOp::create(nested, l, body(nested, l, args[0], scale));
+             })
+      .getResult(0);
+}
+
+// round(clamp(x / scale, -127, 127)) to i8. The rounding is half to even, done with the magic
+// number 1.5 * 2^23: for |v| <= 127 adding it pushes the fraction out of the mantissa, and the
+// hardware's round to nearest even does the rest. (No math dialect is needed.)
+struct QuantizeLowering : OpConversionPattern<QuantizeOp> {
+  using OpConversionPattern::OpConversionPattern;
+  LogicalResult matchAndRewrite(QuantizeOp op, OpAdaptor adaptor,
+                                ConversionPatternRewriter &rewriter) const override {
+    RankedTensorType out = typeOf(op.getResult());
+    Scales scales = scalesOf(rewriter, op.getLoc(), op.getScale(), op.getAxis(), out.getRank());
+    Value q = scaledGeneric(
+        rewriter, op.getLoc(), adaptor.getInput(), scales, out,
+        [&](OpBuilder &b, Location l, Value x, Value scale) -> Value {
+          auto f32 = [&](float v) {
+            return arith::ConstantOp::create(b, l, b.getF32FloatAttr(v)).getResult();
+          };
+          Value v = arith::DivFOp::create(b, l, x, scale);
+          v = arith::MaximumFOp::create(b, l, arith::MinimumFOp::create(b, l, v, f32(127.0f)),
+                                        f32(-127.0f));
+          Value magic = f32(12582912.0f); // 1.5 * 2^23
+          v = arith::SubFOp::create(b, l, arith::AddFOp::create(b, l, v, magic), magic);
+          return arith::FPToSIOp::create(b, l, b.getI8Type(), v);
+        });
+    rewriter.replaceOp(op, q);
+    return success();
+  }
+};
+
+// q * scale, as f32.
+struct DequantizeLowering : OpConversionPattern<DequantizeOp> {
+  using OpConversionPattern::OpConversionPattern;
+  LogicalResult matchAndRewrite(DequantizeOp op, OpAdaptor adaptor,
+                                ConversionPatternRewriter &rewriter) const override {
+    RankedTensorType out = typeOf(op.getResult());
+    Scales scales = scalesOf(rewriter, op.getLoc(), op.getScale(), op.getAxis(), out.getRank());
+    Value x = scaledGeneric(rewriter, op.getLoc(), adaptor.getInput(), scales, out,
+                            [&](OpBuilder &b, Location l, Value q, Value scale) -> Value {
+                              Value f = arith::SIToFPOp::create(b, l, b.getF32Type(), q);
+                              return arith::MulFOp::create(b, l, f, scale);
+                            });
+    rewriter.replaceOp(op, x);
+    return success();
+  }
+};
+
+// i8 x i8 into i32, as one 2-D matmul over [rows, K] (linalg.matmul casts the operands to the
+// accumulator's type, signed).
+struct QMatmulLowering : OpConversionPattern<QMatmulOp> {
+  using OpConversionPattern::OpConversionPattern;
+  LogicalResult matchAndRewrite(QMatmulOp op, OpAdaptor adaptor,
+                                ConversionPatternRewriter &rewriter) const override {
+    Location loc = op.getLoc();
+    RankedTensorType out = typeOf(op.getResult());
+    RankedTensorType flat8 = flatResult(typeOf(adaptor.getLhs()), out.getShape().back());
+    RankedTensorType flat = RankedTensorType::get(flat8.getShape(), out.getElementType());
+    Value lhs = reshapeTo(rewriter, loc, adaptor.getLhs(),
+                          RankedTensorType::get({flat.getDimSize(0), typeOf(adaptor.getLhs()).getShape().back()},
+                                                rewriter.getI8Type()));
+    Value init = zeros(rewriter, loc, flat);
+    Operation *mm = linalg::MatmulOp::create(rewriter, loc, TypeRange{flat},
+                                             ValueRange{lhs, adaptor.getRhs()}, ValueRange{init});
+    rewriter.replaceOp(op, reshapeTo(rewriter, loc, mm->getResult(0), out));
+    return success();
+  }
+};
+
 struct ConstLowering : OpConversionPattern<ConstOp> {
   using OpConversionPattern::OpConversionPattern;
   LogicalResult matchAndRewrite(ConstOp op, OpAdaptor, ConversionPatternRewriter &rewriter) const override {
@@ -295,7 +407,8 @@ struct ConvertForgeToLinalgPass
     target.addIllegalDialect<ForgeDialect>();
     RewritePatternSet patterns(&getContext());
     patterns.add<ConstLowering, MatmulLowering, LinearLowering, AddLowering, ReluLowering,
-                 TransposeLowering, ReshapeLowering, Conv2DLowering, Im2ColLowering>(&getContext());
+                 TransposeLowering, ReshapeLowering, Conv2DLowering, Im2ColLowering,
+                 QuantizeLowering, DequantizeLowering, QMatmulLowering>(&getContext());
     if (failed(applyFullConversion(getOperation(), target, std::move(patterns))))
       signalPassFailure();
   }

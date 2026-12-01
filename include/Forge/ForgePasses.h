@@ -12,6 +12,9 @@ namespace forge {
 // Registers every forge pass, so forge-opt can run them by name.
 void registerForgePasses();
 
+// Rewrites the matmuls and linears that have constant weights as int8 (--forge-quantize), T80.
+void registerQuantizePass();
+
 // The lowering of the forge dialect to linalg, tensor and arith (--convert-forge-to-linalg).
 std::unique_ptr<mlir::Pass> createConvertForgeToLinalgPass();
 

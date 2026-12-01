@@ -1,5 +1,7 @@
 #include "Forge/ForgeOps.h"
 
+#include <cmath>
+
 using namespace mlir;
 using namespace forge;
 
@@ -63,6 +65,94 @@ LogicalResult LinearOp::verify() {
   expected.back() = weight.getDimSize(1);
   if (out.getShape() != ArrayRef<int64_t>(expected))
     return emitOpError("result shape does not match input[..., M, K] x weight[K, N]");
+  return success();
+}
+
+namespace {
+// The scales of a quantize or dequantize against the shape of the tensor they apply to.
+LogicalResult checkScales(Operation *op, ArrayAttr scales, std::optional<int64_t> axis,
+                          RankedTensorType tensor) {
+  if (scales.empty())
+    return op->emitOpError("needs at least one scale");
+  for (Attribute a : scales) {
+    float s = cast<FloatAttr>(a).getValue().convertToFloat();
+    if (!(s > 0) || !std::isfinite(s))
+      return op->emitOpError("every scale must be a finite number greater than zero, got ") << s;
+  }
+  if (scales.size() == 1) {
+    if (axis)
+      return op->emitOpError("a single scale quantizes the whole tensor: remove the axis");
+    return success();
+  }
+  if (!axis)
+    return op->emitOpError("per-channel scales need an axis");
+  if (*axis < 0 || *axis >= tensor.getRank())
+    return op->emitOpError("axis ") << *axis << " is out of range for rank " << tensor.getRank();
+  if (static_cast<int64_t>(scales.size()) != tensor.getDimSize(*axis))
+    return op->emitOpError("has ") << scales.size() << " scales but dimension " << *axis
+                                   << " has " << tensor.getDimSize(*axis) << " elements";
+  return success();
+}
+
+LogicalResult checkSameShape(Operation *op, RankedTensorType in, RankedTensorType out) {
+  if (in.getShape() != out.getShape())
+    return op->emitOpError("result shape must equal the operand shape, got ") << out;
+  return success();
+}
+} // namespace
+
+LogicalResult QuantizeOp::verify() {
+  auto in = dyn_cast<RankedTensorType>(getInput().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!in || !out)
+    return emitOpError("expects ranked tensor types");
+  if (!in.getElementType().isF32())
+    return emitOpError("expects an f32 operand, got ") << in;
+  if (!out.getElementType().isInteger(8))
+    return emitOpError("expects an i8 result, got ") << out;
+  if (failed(checkSameShape(*this, in, out)))
+    return failure();
+  return checkScales(*this, getScale(), getAxis(), in);
+}
+
+LogicalResult DequantizeOp::verify() {
+  auto in = dyn_cast<RankedTensorType>(getInput().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!in || !out)
+    return emitOpError("expects ranked tensor types");
+  if (!in.getElementType().isInteger(8) && !in.getElementType().isInteger(32))
+    return emitOpError("expects an i8 or i32 operand, got ") << in;
+  if (!out.getElementType().isF32())
+    return emitOpError("expects an f32 result, got ") << out;
+  if (failed(checkSameShape(*this, in, out)))
+    return failure();
+  return checkScales(*this, getScale(), getAxis(), in);
+}
+
+LogicalResult QMatmulOp::verify() {
+  auto lhs = dyn_cast<RankedTensorType>(getLhs().getType());
+  auto rhs = dyn_cast<RankedTensorType>(getRhs().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!lhs || !rhs || !out)
+    return emitOpError("expects ranked tensor types");
+  if (lhs.getRank() < 2 || rhs.getRank() != 2)
+    return emitOpError("expects lhs of rank >= 2 and rhs of rank 2");
+  if (!lhs.getElementType().isInteger(8) || !rhs.getElementType().isInteger(8))
+    return emitOpError("expects i8 operands, got ") << lhs << " and " << rhs;
+  if (!out.getElementType().isInteger(32))
+    return emitOpError("expects an i32 result, got ") << out;
+  if (lhs.getShape().back() != rhs.getDimSize(0))
+    return emitOpError("inner dimensions do not agree: lhs has ")
+           << lhs.getShape().back() << ", rhs has " << rhs.getDimSize(0);
+  constexpr int64_t kMaxInner = 2147483647 / (127 * 127);
+  if (rhs.getDimSize(0) > kMaxInner)
+    return emitOpError("an inner dimension of ")
+           << rhs.getDimSize(0) << " could overflow the i32 accumulator (the limit is " << kMaxInner
+           << ")";
+  SmallVector<int64_t> expected(lhs.getShape());
+  expected.back() = rhs.getDimSize(1);
+  if (out.getShape() != ArrayRef<int64_t>(expected))
+    return emitOpError("result shape does not match lhs[..., M, K] x rhs[K, N]");
   return success();
 }
 

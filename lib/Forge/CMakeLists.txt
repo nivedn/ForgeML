@@ -3,6 +3,7 @@ add_mlir_dialect_library(MLIRForge
   ForgeOps.cpp
   ForgeLiveness.cpp
   ForgePasses.cpp
+  ForgeQuantize.cpp
   ForgeToLinalg.cpp
   ForgeApplyTiling.cpp
   ForgeVectorize.cpp
