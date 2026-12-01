@@ -1,8 +1,11 @@
 #include "Forge/ForgePasses.h"
 
 #include "Forge/ForgeLiveness.h"
+#include "Forge/ForgeOps.h"
 #include "memory_planner/check.h"
+#include "mlir/IR/PatternMatch.h"
 #include "mlir/Pass/Pass.h"
+#include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
 using namespace mlir;
 
@@ -82,11 +85,66 @@ struct MemoryPlanPass : PassWrapper<MemoryPlanPass, OperationPass<func::FuncOp>>
   }
 };
 
+// add(matmul(x, w), bias) -> linear(x, w, bias). The matmul must have no other user, or
+// it would still have to run and nothing is saved. shortcut: only add(matmul, bias), not
+// the commuted add(bias, matmul); extend when an importer emits that form.
+struct FuseMatmulAdd : OpRewritePattern<AddOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(AddOp add, PatternRewriter &rewriter) const override {
+    auto matmul = add.getLhs().getDefiningOp<MatmulOp>();
+    if (!matmul || !matmul.getResult().hasOneUse())
+      return failure();
+    // The bias must be a vector of length N, which is what forge.linear takes.
+    auto bias = dyn_cast<RankedTensorType>(add.getRhs().getType());
+    auto out = dyn_cast<RankedTensorType>(matmul.getResult().getType());
+    if (!bias || !out || bias.getRank() != 1 || bias.getDimSize(0) != out.getShape().back())
+      return failure();
+    rewriter.replaceOpWithNewOp<LinearOp>(add, add.getResult().getType(), matmul.getLhs(),
+                                          matmul.getRhs(), add.getRhs(), /*relu=*/UnitAttr());
+    rewriter.eraseOp(matmul);
+    return success();
+  }
+};
+
+// relu(linear(...)) -> linear(...) {relu}. The linear result must have no other user:
+// they would otherwise start seeing relu'd values.
+struct FuseLinearRelu : OpRewritePattern<ReluOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(ReluOp relu, PatternRewriter &rewriter) const override {
+    auto linear = relu.getInput().getDefiningOp<LinearOp>();
+    if (!linear || !linear.getResult().hasOneUse())
+      return failure();
+    rewriter.modifyOpInPlace(linear, [&] { linear.setRelu(true); });
+    rewriter.replaceOp(relu, linear.getResult());
+    return success();
+  }
+};
+
+// Fuses matmul + bias add (+ relu) into forge.linear.
+struct FusePass : PassWrapper<FusePass, OperationPass<func::FuncOp>> {
+  MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(FusePass)
+
+  StringRef getArgument() const final { return "forge-fuse"; }
+  StringRef getDescription() const final {
+    return "Fuse matmul + add (+ relu) into forge.linear";
+  }
+
+  void runOnOperation() override {
+    RewritePatternSet patterns(&getContext());
+    patterns.add<FuseMatmulAdd, FuseLinearRelu>(&getContext());
+    if (failed(applyPatternsGreedily(getOperation(), std::move(patterns))))
+      signalPassFailure();
+  }
+};
+
 } // namespace
 
 void registerForgePasses() {
   PassRegistration<PrintLivenessPass>();
   PassRegistration<MemoryPlanPass>();
+  PassRegistration<FusePass>();
 }
 
 } // namespace forge

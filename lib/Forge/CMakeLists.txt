@@ -11,5 +11,6 @@ add_mlir_dialect_library(MLIRForge
   MLIRIR
   MLIRFuncDialect
   MLIRPass
+  MLIRTransformUtils
   planner
 )
