@@ -34,6 +34,12 @@ planner:
 demo *args: build
     cd python && uv run forge-demo {{args}}
 
+# the NPU simulator core: build and run its tests (the compiled tool, forge-npu-sim, is built by `just build`)
+npusim:
+    cmake -S standalone/npu_sim -B build/npu_sim
+    cmake --build build/npu_sim
+    ctest --test-dir build/npu_sim --output-on-failure
+
 # KV-cache block allocator: build, run its tests, and leave kv_trace for the Python comparison with the reference model
 kvcache:
     cmake -S standalone/kv_cache -B build/kv_cache
@@ -57,4 +63,4 @@ memory: build
     cd python && uv run forge-memory
 
 # everything
-check: build kvcache lint pytest lit planner
+check: build kvcache lint pytest lit planner npusim

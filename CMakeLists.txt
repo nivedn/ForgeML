@@ -21,6 +21,7 @@ include_directories(${PROJECT_SOURCE_DIR}/include ${PROJECT_BINARY_DIR}/include)
 add_definitions(${LLVM_DEFINITIONS})
 
 add_subdirectory(standalone/memory_planner)
+add_subdirectory(standalone/npu_sim)
 add_subdirectory(include)
 add_subdirectory(lib)
 add_subdirectory(tools)
