@@ -42,5 +42,9 @@ verify: build
 bench: build
     cd python && uv run forge-benchmark
 
+# peak memory: the planner's numbers and the program's measured heap, with and without fusion
+memory: build
+    cd python && uv run forge-memory
+
 # everything
 check: build lint pytest lit planner
