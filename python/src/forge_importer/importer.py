@@ -1,6 +1,6 @@
 """Translates a supported PyTorch subset into forge-dialect MLIR text.
 
-Supported subset: single-input models built from nn.Linear and ReLU. Anything
+Supported subset: single-input models built from nn.Linear, nn.Conv2d and ReLU. Anything
 else raises UnsupportedOpError rather than silently producing wrong IR.
 
 Weights are real. A constant whose elements are all equal is written as a splat
@@ -100,6 +100,62 @@ def fn_type(operands: list[str], result: str) -> str:
     return f"({', '.join(operands)}) -> {result}"
 
 
+def conv2d_line(
+    result: str,
+    operands: list[str],
+    operand_types: list[str],
+    result_type: str,
+    stride: tuple[int, int],
+    padding: tuple[int, int],
+) -> str:
+    """One forge.conv2d line, shared by both front ends. `operands` is the input, the weight
+    and, if there is one, the bias. Attributes are in the order MLIR prints them."""
+    attrs = (
+        f"{{padding = array<i64: {padding[0]}, {padding[1]}>, "
+        f"strides = array<i64: {stride[0]}, {stride[1]}>}}"
+    )
+    signature = fn_type(operand_types, result_type)
+    return f"{result} = forge.conv2d {', '.join(operands)} {attrs} : {signature}"
+
+
+def int_pair(value: object, what: str) -> tuple[int, int]:
+    """A stride, padding or dilation argument: a list or tuple of exactly two ints."""
+    if (
+        isinstance(value, (list, tuple))
+        and len(value) == 2
+        and all(isinstance(v, int) for v in value)
+    ):
+        return value[0], value[1]
+    raise UnsupportedOpError(f"conv2d {what} must be two ints, got {value!r}")
+
+
+def emit_conv2d(node: torch.fx.Node, ctx: EmitContext) -> None:
+    # aten.conv2d(input, weight, bias=None, stride=[1,1], padding=[0,0], dilation=[1,1], groups=1);
+    # torch.export leaves trailing defaults out.
+    args = list(node.args) + [None, [1, 1], [0, 0], [1, 1], 1][len(node.args) - 2 :]
+    x, w = as_node(args[0]), as_node(args[1])
+    stride = int_pair(args[3], "stride")
+    padding = int_pair(args[4], "padding")
+    if int_pair(args[5], "dilation") != (1, 1):
+        raise UnsupportedOpError("conv2d with dilation is not supported")
+    if args[6] != 1:
+        raise UnsupportedOpError("conv2d with groups is not supported")
+
+    operands = [x, w] + ([as_node(args[2])] if args[2] is not None else [])
+    ssa_conv = ctx.fresh_ssa()
+    ctx.lines.append(
+        conv2d_line(
+            ssa_conv,
+            [ctx.value_names[n.name] for n in operands],
+            [node_type(n) for n in operands],
+            node_type(node),
+            stride,
+            padding,
+        )
+    )
+    ctx.value_names[node.name] = ssa_conv
+
+
 def emit_matmul(node: torch.fx.Node, ctx: EmitContext) -> None:
     lhs_node = as_node(node.args[0])
     rhs_node = as_node(node.args[1])
@@ -180,6 +236,7 @@ DISPATCH_TABLE = {
     torch.ops.aten.add.Tensor: emit_add,
     torch.ops.aten.relu.default: emit_relu,
     torch.ops.aten.linear.default: emit_linear,
+    torch.ops.aten.conv2d.default: emit_conv2d,
 }
 
 DTYPE_MAP = {torch.float32: "f32"}

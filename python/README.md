@@ -76,7 +76,10 @@ It prints the module back and exits 0 when the dialect accepts every op and type
 | `torch.mm` | `aten.mm` | `forge.matmul` (no transpose) |
 | `a + b`, two tensors | `aten.add.Tensor` | `forge.add` (functional type, so a broadcast bias is visible: `(tensor<8x32xf32>, tensor<32xf32>) -> tensor<8x32xf32>`) |
 | `nn.ReLU`, `F.relu` | `aten.relu` | `forge.relu` |
+| `nn.Conv2d`, `F.conv2d` | `aten.conv2d` | `forge.conv2d` with `strides` and `padding` attributes (see below) |
 | any parameter or buffer | graph input | `forge.const dense<0.0>` with the parameter's own shape |
+
+A convolution is `forge.conv2d %input, %weight[, %bias] {padding = ..., strides = ...}` on an NCHW input and an OIHW weight, with one `[height, width]` pair each for stride and padding. Only the plain case is supported: no dilation, no groups, and the same padding on both sides of an axis. `padding='same'` is a different PyTorch op (`aten.conv2d.padding`) and is rejected by name.
 
 `aten.linear` always transposes its weight, because PyTorch stores a Linear weight as `[out, in]` and computes `x @ W^T`. This is why a square weight still gets a `forge.transpose`.
 
@@ -117,6 +120,8 @@ The legacy exporter is the one in use. PyTorch's newer `torch.export`-based expo
 | `MatMul` | `forge.matmul`; the right-hand side must be rank 2 |
 | `Add` | `forge.add` |
 | `Relu` | `forge.relu` |
+| `Conv` | `forge.conv2d`; 2-D only, no `dilations`, no `group`, no `auto_pad`, and `pads` equal on both sides of each axis |
+| `Identity` | nothing: the output is another name for the input. PyTorch writes one when two weights are equal and keeps a single initializer |
 | `Transpose` | `forge.transpose`; only a 2-D matrix with `perm=[1, 0]` (the default) |
 | initializers | `forge.const` with their real values, in the same three forms as [Weights](#weights) |
 
@@ -170,7 +175,7 @@ The weights stay in PyTorch's layout. A linear layer still emits `forge.transpos
 
 - **Weights are not transformed.** They keep PyTorch's layout (see [Weights](#weights)), and nothing yet folds the weight transposes at compile time.
 - **Text only.** The `forge` dialect is defined in C++ (`include/Forge/ForgeOps.td`), and the output of every supported model parses with `build/bin/forge-opt`, which also checks shapes through the op verifiers. The tests keep a small structural checker for shapes as a second opinion.
-- **Narrow scope:** `float32`, a single input, static shapes, no control flow, and only the four operators in the table.
+- **Narrow scope:** `float32`, a single input, static shapes, no control flow, and only the operators in the table.
 - **Dict and nested outputs are flattened** into a positional tuple, so key names are lost.
 - **Inputs with more than two dimensions** are emitted as written. For `aten.linear` with a 3-D input the matmul line is well-formed, but whether `forge.matmul` means a batched matmul is undecided until the dialect is defined.
 

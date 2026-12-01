@@ -60,4 +60,21 @@ def Forge_LinearOp : Forge_Op<"linear", [Pure]> {
   let hasVerifier = 1;
 }
 
+def Forge_Conv2DOp : Forge_Op<"conv2d", [Pure]> {
+  let summary = "2-D convolution on NCHW input with an OIHW weight";
+  let description = [{
+    `result[n, o, y, x] = bias[o] + sum over c, i, j of
+    input[n, c, y*sh + i - ph, x*sw + j - pw] * weight[o, c, i, j]`, where positions outside
+    the input read as zero. This is PyTorch's cross-correlation (the kernel is not flipped).
+    `input` is [N, C, H, W], `weight` is [O, C, KH, KW], `bias` is an optional vector of length O.
+    `strides` is [sh, sw] and `padding` is [ph, pw], applied to both sides. There is no
+    dilation and no grouping: every channel of the input feeds every output channel.
+  }];
+  let arguments = (ins AnyTensor:$input, AnyTensor:$weight, Optional<AnyTensor>:$bias,
+                       DenseI64ArrayAttr:$strides, DenseI64ArrayAttr:$padding);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$input `,` $weight (`,` $bias^)? attr-dict `:` functional-type(operands, results)";
+  let hasVerifier = 1;
+}
+
 #endif // FORGE_OPS

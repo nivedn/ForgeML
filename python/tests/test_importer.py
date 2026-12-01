@@ -252,6 +252,31 @@ def _assert_valid_ir(text: str) -> None:
                 f"add operand is not broadcast-compatible: {line!r}"
             )
             types[name] = result
+        elif op == "conv2d":
+            c = re.fullmatch(
+                rf"(%\w+), (%\w+)(?:, (%\w+))? "
+                r"\{padding = array<i64: (\d+), (\d+)>, strides = array<i64: (\d+), (\d+)>\} "
+                rf": \((.+?)\) -> ({_TENSOR_TYPE})",
+                rest,
+            )
+            assert c, f"bad conv2d: {line!r}"
+            *operands, ph, pw, sh, sw = c.groups()[:7]
+            in_types = c.group(8).split(", ")
+            out_type = c.group(9)
+            names = [n for n in operands if n]
+            assert [type_of(n) for n in names] == in_types, (
+                f"operand types disagree with their definitions: {line!r}"
+            )
+            x, w, o = _dims(in_types[0]), _dims(in_types[1]), _dims(out_type)
+            assert len(x) == len(w) == 4 and x[1] == w[1], (
+                f"bad conv2d operands: {line!r}"
+            )
+            if len(in_types) == 3:
+                assert _dims(in_types[2]) == [w[0]], f"bad conv2d bias: {line!r}"
+            h = (x[2] + 2 * int(ph) - w[2]) // int(sh) + 1
+            wd = (x[3] + 2 * int(pw) - w[3]) // int(sw) + 1
+            assert o == [x[0], w[0], h, wd], f"bad conv2d result shape: {line!r}"
+            types[name] = out_type
         elif op == "relu":
             r = re.fullmatch(rf"(%\w+) : ({_TENSOR_TYPE})", rest)
             assert r, f"bad relu: {line!r}"
@@ -387,7 +412,25 @@ def test_non_tensor_output_is_rejected():
             "softmax",
             id="softmax",
         ),
-        pytest.param(lambda: nn.Conv2d(1, 2, 3), (1, 1, 8, 8), "conv2d", id="conv2d"),
+        pytest.param(
+            lambda: nn.MaxPool2d(2), (1, 1, 8, 8), "max_pool2d", id="max-pool"
+        ),
+        pytest.param(
+            lambda: nn.Conv2d(1, 2, 3, dilation=2),
+            (1, 1, 8, 8),
+            "dilation",
+            id="dilation",
+        ),
+        pytest.param(
+            lambda: nn.Conv2d(2, 4, 3, groups=2), (1, 2, 8, 8), "groups", id="groups"
+        ),
+        pytest.param(
+            lambda: nn.Conv2d(1, 2, 3, padding="same"),
+            (1, 1, 8, 8),
+            r"aten\.conv2d\.padding",
+            id="padding-same",
+        ),
+        pytest.param(lambda: nn.Conv1d(1, 2, 3), (1, 1, 8), "conv1d", id="conv1d"),
     ],
 )
 def test_unsupported_op_raises_and_names_the_op(make_model, input_shape, op_name):
@@ -453,6 +496,79 @@ def test_output_depends_on_input_shape_not_input_values():
     )
 
 
+# --- convolution -----------------------------------------------------------
+
+CONV_IR = """\
+func.func @main(%arg0: tensor<1x1x4x4xf32>) -> tensor<1x2x2x2xf32> {
+  %0 = forge.const dense<0.0> : tensor<2x1x3x3xf32>
+  %1 = forge.const dense<0.0> : tensor<2xf32>
+  %2 = forge.conv2d %arg0, %0, %1 {padding = array<i64: 0, 0>, strides = array<i64: 1, 1>} : (tensor<1x1x4x4xf32>, tensor<2x1x3x3xf32>, tensor<2xf32>) -> tensor<1x2x2x2xf32>
+  return %2 : tensor<1x2x2x2xf32>
+}
+"""
+
+
+def test_conv2d_matches_golden_output():
+    assert import_module(_zeroed(nn.Conv2d(1, 2, 3)), _x(1, 1, 4, 4)) == CONV_IR
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "in_shape", "attrs", "result"),
+    [
+        pytest.param(
+            {"padding": 1},
+            (1, 3, 8, 8),
+            "{padding = array<i64: 1, 1>, strides = array<i64: 1, 1>}",
+            "tensor<1x4x8x8xf32>",
+            id="padding-keeps-the-size",
+        ),
+        pytest.param(
+            {"stride": 2, "padding": 1},
+            (2, 3, 8, 8),
+            "{padding = array<i64: 1, 1>, strides = array<i64: 2, 2>}",
+            "tensor<2x4x4x4xf32>",
+            id="stride-and-padding",
+        ),
+        pytest.param(
+            {"stride": (2, 1), "padding": (1, 0)},
+            (1, 3, 9, 7),
+            "{padding = array<i64: 1, 0>, strides = array<i64: 2, 1>}",
+            "tensor<1x4x5x5xf32>",
+            id="different-per-axis",
+        ),
+        pytest.param(
+            {"stride": 3},
+            (1, 3, 8, 8),
+            "{padding = array<i64: 0, 0>, strides = array<i64: 3, 3>}",
+            "tensor<1x4x2x2xf32>",
+            id="stride-rounds-down",
+        ),
+    ],
+)
+def test_conv2d_attributes_and_shapes(kwargs, in_shape, attrs, result):
+    text = import_module(_counting(nn.Conv2d(3, 4, 3, **kwargs)), _x(*in_shape))
+    _assert_valid_ir(text)
+    assert f"forge.conv2d %arg0, %0, %1 {attrs} :" in text
+    assert text.count(result) >= 2  # the result type and the function's
+
+
+def test_conv2d_without_bias_has_two_operands():
+    text = import_module(_counting(nn.Conv2d(3, 4, 3, bias=False)), _x(1, 3, 8, 8))
+    _assert_valid_ir(text)
+    assert "forge.conv2d %arg0, %0 {" in text
+    assert text.count("forge.const") == 1
+
+
+def test_conv_relu_conv_chain():
+    model = nn.Sequential(
+        nn.Conv2d(1, 2, 3, padding=1), nn.ReLU(), nn.Conv2d(2, 2, 3, stride=2)
+    )
+    text = import_module(model, _x(1, 1, 8, 8))
+    _assert_valid_ir(text)
+    assert text.count("forge.conv2d") == 2 and "forge.relu" in text
+    assert "-> tensor<1x2x3x3xf32>" in text.splitlines()[0]
+
+
 # --- real weights ----------------------------------------------------------
 
 
@@ -463,6 +579,14 @@ def _real_weights_model() -> nn.Module:
     with torch.no_grad():
         model[0].bias.zero_()
     return model
+
+
+def _conv_net_model() -> nn.Module:
+    """Conv, ReLU, conv with a stride: real weights, no pooling or flattening needed."""
+    model = nn.Sequential(
+        nn.Conv2d(1, 2, 3, padding=1), nn.ReLU(), nn.Conv2d(2, 2, 3, stride=2)
+    )
+    return _counting(model)
 
 
 def test_small_weights_are_written_out():
@@ -588,8 +712,10 @@ LIT_INPUTS = Path(__file__).resolve().parents[2] / "test" / "Forge" / "Inputs"
         pytest.param(
             "real_weights.mlir", lambda: _real_weights_model(), id="real-weights"
         ),
+        pytest.param("conv_net.mlir", lambda: _conv_net_model(), id="conv-net"),
     ],
 )
 def test_lit_input_matches_importer_output(name, make_model):
-    x = _x(3, 5) if name == "real_weights.mlir" else _x(8, 10)
+    shapes = {"real_weights.mlir": (3, 5), "conv_net.mlir": (1, 1, 8, 8)}
+    x = _x(*shapes.get(name, (8, 10)))
     assert import_module(make_model(), x) == (LIT_INPUTS / name).read_text()

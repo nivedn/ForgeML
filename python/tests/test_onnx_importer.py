@@ -174,6 +174,153 @@ def test_relu_only_model_has_no_constants():
     assert "forge.const" not in text
 
 
+def test_identity_is_an_alias_and_emits_nothing():
+    """PyTorch writes Identity(a) when two weights are equal and keeps one initializer."""
+    model = _model(
+        [
+            helper.make_node("Identity", ["w"], ["w2"]),
+            helper.make_node("MatMul", ["x", "w"], ["m"]),
+            helper.make_node("MatMul", ["m", "w2"], ["y"]),
+        ],
+        [_vi("x", [3, 3])],
+        [_vi("y", [3, 3])],
+        [_counting("w", 3, 3)],
+    )
+    text = import_onnx(model)
+    _assert_valid_ir(text)
+    assert text.count("forge.const") == 1
+    assert "forge.matmul %arg0, %0" in text and "forge.matmul %1, %0" in text
+
+
+def test_identity_can_be_the_output():
+    model = _model(
+        [helper.make_node("Identity", ["x"], ["y"])],
+        [_vi("x", [2, 2])],
+        [_vi("y", [2, 2])],
+    )
+    assert "return %arg0 :" in import_onnx(model)
+
+
+# --- convolution -----------------------------------------------------------
+
+
+def _conv(x, w, b, out, **attrs) -> onnx.NodeProto:
+    return helper.make_node("Conv", [x, w] + ([b] if b else []), [out], **attrs)
+
+
+def _conv_model(shape, out_shape, with_bias=True, **attrs) -> onnx.ModelProto:
+    inits = [_counting("w", 4, shape[1], 3, 3)] + (
+        [_counting("b", 4)] if with_bias else []
+    )
+    return _model(
+        [
+            _conv(
+                "x", "w", "b" if with_bias else None, "y", kernel_shape=[3, 3], **attrs
+            )
+        ],
+        [_vi("x", list(shape))],
+        [_vi("y", list(out_shape))],
+        inits,
+    )
+
+
+def test_conv_net_gives_the_pytorch_lit_fixture():
+    """Conv, Relu, Conv with padding and a stride: the same text as the PyTorch front end."""
+    model = _model(
+        [
+            _conv(
+                "x",
+                "p_0_weight",
+                "p_0_bias",
+                "h",
+                kernel_shape=[3, 3],
+                pads=[1, 1, 1, 1],
+            ),
+            helper.make_node("Relu", ["h"], ["r"]),
+            _conv(
+                "r", "p_2_weight", "p_2_bias", "y", kernel_shape=[3, 3], strides=[2, 2]
+            ),
+        ],
+        [_vi("x", [1, 1, 8, 8])],
+        [_vi("y", [1, 2, 3, 3])],
+        [
+            _counting("p_0_weight", 2, 1, 3, 3),
+            _counting("p_0_bias", 2),
+            _counting("p_2_weight", 2, 2, 3, 3),
+            _counting("p_2_bias", 2),
+        ],
+    )
+    assert import_onnx(model) == (LIT_INPUTS / "conv_net.mlir").read_text()
+
+
+@pytest.mark.parametrize(
+    ("attrs", "out_shape", "emitted"),
+    [
+        pytest.param(
+            {"pads": [1, 2, 1, 2], "strides": [2, 1]},
+            (1, 4, 4, 10),
+            "{padding = array<i64: 1, 2>, strides = array<i64: 2, 1>}",
+            id="stride-and-padding-differ-per-axis",
+        ),
+        pytest.param(
+            {},
+            (1, 4, 6, 6),
+            "{padding = array<i64: 0, 0>, strides = array<i64: 1, 1>}",
+            id="all-defaults",
+        ),
+        pytest.param(
+            {"dilations": [1, 1], "group": 1, "auto_pad": b"NOTSET"},
+            (1, 4, 6, 6),
+            "{padding = array<i64: 0, 0>, strides = array<i64: 1, 1>}",
+            id="explicit-defaults",
+        ),
+    ],
+)
+def test_conv_attributes(attrs, out_shape, emitted):
+    text = import_onnx(_conv_model((1, 3, 8, 8), out_shape, **attrs))
+    _assert_valid_ir(text)
+    assert f"forge.conv2d %arg0, %0, %1 {emitted} :" in text
+
+
+def test_conv_without_bias_has_two_operands():
+    text = import_onnx(_conv_model((1, 3, 8, 8), (1, 4, 6, 6), with_bias=False))
+    _assert_valid_ir(text)
+    assert "forge.conv2d %arg0, %0 {" in text
+
+
+@pytest.mark.parametrize(
+    ("attrs", "match"),
+    [
+        pytest.param({"dilations": [2, 2]}, "dilations", id="dilations"),
+        pytest.param({"group": 2}, "group", id="group"),
+        pytest.param({"auto_pad": b"SAME_UPPER"}, "auto_pad", id="auto-pad"),
+        pytest.param({"pads": [1, 1, 0, 0]}, "same padding", id="asymmetric-padding"),
+    ],
+)
+def test_conv_variants_that_are_not_supported_are_rejected(attrs, match):
+    # the shapes are not checked before the importer says no, so any consistent ones will do
+    shape, out = (1, 4, 8, 8), (1, 4, 6, 6)
+    model = _model(
+        [_conv("x", "w", None, "y", kernel_shape=[3, 3], **attrs)],
+        [_vi("x", list(shape))],
+        [_vi("y", list(out))],
+        [_counting("w", 4, 4, 3, 3)],
+    )
+    with pytest.raises(UnsupportedOpError, match=match):
+        import_onnx(model)
+
+
+def test_a_1d_convolution_is_rejected():
+    model = _model(
+        [_conv("x", "w", None, "y", kernel_shape=[3])],
+        [_vi("x", [1, 2, 8])],
+        [_vi("y", [1, 4, 6])],
+        [_counting("w", 4, 2, 3)],
+    )
+    with pytest.raises(UnsupportedOpError, match="2-D"):
+        import_onnx(model)
+
+
 # --- inputs, outputs, weights ----------------------------------------------
 
 
@@ -244,14 +391,13 @@ def test_unsupported_ops_are_named(op):
         import_onnx(model)
 
 
-def test_conv_is_unsupported_and_named():
+def test_pooling_is_unsupported_and_named():
     model = _model(
-        [helper.make_node("Conv", ["x", "w"], ["y"], kernel_shape=[3, 3])],
+        [helper.make_node("MaxPool", ["x"], ["y"], kernel_shape=[2, 2])],
         [_vi("x", [1, 1, 8, 8])],
-        [_vi("y", [1, 2, 6, 6])],
-        [_counting("w", 2, 1, 3, 3)],
+        [_vi("y", [1, 1, 7, 7])],
     )
-    with pytest.raises(UnsupportedOpError, match="Conv"):
+    with pytest.raises(UnsupportedOpError, match="MaxPool"):
         import_onnx(model)
 
 

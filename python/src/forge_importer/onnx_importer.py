@@ -1,8 +1,10 @@
 """Translates a supported ONNX subset into forge-dialect MLIR text.
 
-It gives the same text as the PyTorch importer for the same model: MatMul, Add, Relu,
-Transpose and Gemm (with `transB`, no scaling) are supported, initializers become real
-weights, and anything else raises UnsupportedOpError rather than guessing.
+It gives the same text as the PyTorch importer for the same model. Supported: MatMul, Add,
+Relu, Transpose, Gemm (with `transB`, no scaling), Conv (2-D, no dilation or groups) and
+Identity (an alias).
+Initializers become real weights, and anything else raises UnsupportedOpError rather than
+guessing.
 """
 
 import os
@@ -18,6 +20,7 @@ from .importer import (
     EmitContext,
     UnsupportedOpError,
     const_attr,
+    conv2d_line,
     fn_type,
     render_function,
     tensor_type,
@@ -203,10 +206,52 @@ def emit_gemm(node: Any, attrs: dict, ctx: EmitContext, ssa: dict, dims: dict) -
     return result
 
 
+def emit_identity(
+    node: Any, attrs: dict, ctx: EmitContext, ssa: dict, dims: dict
+) -> str:
+    """Identity changes nothing: its output is another name for its input. PyTorch writes one
+    when two weights have equal values, keeping a single initializer."""
+    (a,) = node.input
+    return ssa[a]
+
+
+def emit_conv(node: Any, attrs: dict, ctx: EmitContext, ssa: dict, dims: dict) -> str:
+    x, w = node.input[0], node.input[1]
+    bias = node.input[2] if len(node.input) > 2 and node.input[2] else None
+    if len(dims[x]) != 4 or len(dims[w]) != 4:
+        raise UnsupportedOpError("onnx op Conv is only supported for 2-D convolutions")
+    if attrs.get("auto_pad", b"NOTSET") != b"NOTSET":
+        raise UnsupportedOpError("onnx op Conv with auto_pad is not supported")
+    if any(d != 1 for d in attrs.get("dilations", [1, 1])):
+        raise UnsupportedOpError("onnx op Conv with dilations is not supported")
+    if attrs.get("group", 1) != 1:
+        raise UnsupportedOpError("onnx op Conv with group is not supported")
+    top, left, bottom, right = attrs.get("pads", [0, 0, 0, 0])
+    if (top, left) != (bottom, right):
+        raise UnsupportedOpError("onnx op Conv needs the same padding on both sides")
+    strides = attrs.get("strides", [1, 1])
+
+    operands = [x, w] + ([bias] if bias is not None else [])
+    result = ctx.fresh_ssa()
+    ctx.lines.append(
+        conv2d_line(
+            result,
+            [ssa[n] for n in operands],
+            [type_text(dims[n]) for n in operands],
+            type_text(dims[node.output[0]]),
+            (strides[0], strides[1]),
+            (top, left),
+        )
+    )
+    return result
+
+
 EMITTERS: dict[str, Callable[..., str]] = {
     "MatMul": emit_matmul,
     "Add": emit_add,
     "Relu": emit_relu,
     "Transpose": emit_transpose,
     "Gemm": emit_gemm,
+    "Conv": emit_conv,
+    "Identity": emit_identity,
 }

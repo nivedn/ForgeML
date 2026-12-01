@@ -57,6 +57,7 @@ Reading it: the six ops of the two layers became two `forge.linear` ops (the `re
 - **It emits no loops and no code.** The attributes are a plan. Turning `forge.tile` into loops, and `forge.offset` into addresses, is the lowering work in M5.
 - **Static shapes only.** A dynamic dimension is an error in tiling and planning.
 - **Weights are real but untouched.** The importer writes the model's actual values (see `python/README.md`), but none of these passes reads them: only shapes matter here. The weight transposes are still ops, and folding them away at compile time is not done yet.
+- **Convolutions are planned, not fused or tiled.** `forge.conv2d` gets a place in the arena like any other op, but `--forge-fuse` and `--forge-tile` only work on matmul-shaped ops. Rewriting a convolution as a matrix multiply (im2col) is what brings it under them.
 - **Fusion is narrow.** Only `add(matmul(x, w), bias)` followed by an optional `relu`. The commuted add and other activations are not recognised.
 - **No cost model.** Tile sizes come from a fixed heuristic, not from measuring anything.
 

@@ -15,7 +15,7 @@ import numpy as np
 import onnx
 import pytest
 import torch
-from test_importer import _counting, _resource_values
+from test_importer import _conv_net_model, _counting, _resource_values
 from torch import nn
 
 from forge_importer import import_module, import_onnx
@@ -107,6 +107,36 @@ def test_a_linear_without_bias_differs_by_exactly_the_transpose():
     weight_torch = _resource_values(from_torch, "p_fc1_weight").reshape(32, 10)
     weight_onnx = _resource_values(from_onnx, "onnx__MatMul_4").reshape(10, 32)
     assert np.array_equal(weight_torch.T, weight_onnx)
+
+
+def test_a_convolution_gives_the_same_ir_from_both_front_ends():
+    """Conv, Relu, Conv exports as Conv, Relu, Conv, with pads and strides as attributes."""
+    model = _conv_net_model().eval()
+    with torch.no_grad():
+        model[2].bias.add_(
+            1.0
+        )  # equal biases would make the exporter share one initializer
+    x = torch.zeros(1, 1, 8, 8)
+    exported = _export(model, x)
+    assert [n.op_type for n in exported.graph.node] == ["Conv", "Relu", "Conv"]
+    assert _canonical(import_module(model, x)) == _canonical(import_onnx(exported))
+
+
+def test_equal_weights_are_shared_by_the_exporter_and_still_import():
+    """Both convs of the fixture model have the bias [-0.125, 0.0]. The exporter keeps one
+    initializer and an Identity for the other; the IR then has one bias constant, not two."""
+    model = _conv_net_model().eval()
+    x = torch.zeros(1, 1, 8, 8)
+    exported = _export(model, x)
+    assert [n.op_type for n in exported.graph.node] == [
+        "Identity",
+        "Conv",
+        "Relu",
+        "Conv",
+    ]
+    text = import_onnx(exported)
+    assert text.count("forge.const") == 3  # PyTorch's IR has four
+    assert text.count("forge.conv2d") == 2
 
 
 # --- the lit fixtures come from the real exporter ---------------------------
