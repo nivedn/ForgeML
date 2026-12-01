@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" width="760" height="380" role="img" aria-labelledby="t d">
+<title id="t">How much the result depends on the spread of the lengths</title>
+<desc id="d">Lines: mean batch size against the shape sigma of the log-normal lengths, for four allocators. The order of the allocators does not change.</desc>
+<style>
+  svg { --fg: #1f2328; --muted: #656d76; --grid: #d0d7de; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --fg: #e6edf3; --muted: #9da7b3; --grid: #30363d; --bg: #0d1117; }
+  }
+  text { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; fill: var(--fg); font-size: 12px; }
+  .muted { fill: var(--muted); }
+  .title { font-size: 14px; font-weight: 600; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--muted); stroke-width: 1; }
+  .bg { fill: var(--bg); }
+</style>
+<rect class="bg" width="760" height="380"/>
+<text x="20" y="24" text-anchor="start" class="title">How much the result depends on the spread of the lengths</text>
+<line class="grid" x1="64" y1="328" x2="610" y2="328"/>
+<text x="56" y="332" text-anchor="end" class="muted">0</text>
+<line class="grid" x1="64" y1="271.2" x2="610" y2="271.2"/>
+<text x="56" y="275.2" text-anchor="end" class="muted">10</text>
+<line class="grid" x1="64" y1="214.4" x2="610" y2="214.4"/>
+<text x="56" y="218.4" text-anchor="end" class="muted">20</text>
+<line class="grid" x1="64" y1="157.6" x2="610" y2="157.6"/>
+<text x="56" y="161.6" text-anchor="end" class="muted">30</text>
+<line class="grid" x1="64" y1="100.8" x2="610" y2="100.8"/>
+<text x="56" y="104.8" text-anchor="end" class="muted">40</text>
+<line class="grid" x1="64" y1="44" x2="610" y2="44"/>
+<text x="56" y="48" text-anchor="end" class="muted">50</text>
+<text x="64" y="346" text-anchor="middle" class="muted">0.5</text>
+<line class="grid" x1="64" y1="328" x2="64" y2="332"/>
+<text x="200.5" y="346" text-anchor="middle" class="muted">0.75</text>
+<line class="grid" x1="200.5" y1="328" x2="200.5" y2="332"/>
+<text x="337" y="346" text-anchor="middle" class="muted">1</text>
+<line class="grid" x1="337" y1="328" x2="337" y2="332"/>
+<text x="473.5" y="346" text-anchor="middle" class="muted">1.25</text>
+<line class="grid" x1="473.5" y1="328" x2="473.5" y2="332"/>
+<text x="610" y="346" text-anchor="middle" class="muted">1.5</text>
+<line class="grid" x1="610" y1="328" x2="610" y2="332"/>
+<line class="axis" x1="64" y1="44" x2="64" y2="328"/>
+<line class="axis" x1="64" y1="328" x2="610" y2="328"/>
+<text x="337" y="370" text-anchor="middle" class="muted">sigma (larger: more spread between short and long requests)</text>
+<text x="16" y="186" text-anchor="middle" class="muted" transform="rotate(-90 16 186)">requests batched together</text>
+<path d="M64 288.24 L200.5 288.24 L337 288.24 L473.5 288.24 L610 288.24" fill="none" stroke="#D55E00" stroke-width="2.5"/>
+<circle cx="64" cy="288.24" r="3.5" fill="#D55E00" stroke="#D55E00" stroke-width="2"/>
+<circle cx="200.5" cy="288.24" r="3.5" fill="#D55E00" stroke="#D55E00" stroke-width="2"/>
+<circle cx="337" cy="288.24" r="3.5" fill="#D55E00" stroke="#D55E00" stroke-width="2"/>
+<circle cx="473.5" cy="288.24" r="3.5" fill="#D55E00" stroke="#D55E00" stroke-width="2"/>
+<circle cx="610" cy="288.24" r="3.5" fill="#D55E00" stroke="#D55E00" stroke-width="2"/>
+<path d="M64 195.52 L200.5 212.59 L337 223.71 L473.5 229.28 L610 232.1" fill="none" stroke="#CC79A7" stroke-width="2.5"/>
+<circle cx="64" cy="195.52" r="3.5" fill="#CC79A7" stroke="#CC79A7" stroke-width="2"/>
+<circle cx="200.5" cy="212.59" r="3.5" fill="#CC79A7" stroke="#CC79A7" stroke-width="2"/>
+<circle cx="337" cy="223.71" r="3.5" fill="#CC79A7" stroke="#CC79A7" stroke-width="2"/>
+<circle cx="473.5" cy="229.28" r="3.5" fill="#CC79A7" stroke="#CC79A7" stroke-width="2"/>
+<circle cx="610" cy="232.1" r="3.5" fill="#CC79A7" stroke="#CC79A7" stroke-width="2"/>
+<path d="M64 229.35 L200.5 242.6 L337 248.58 L473.5 252.65 L610 252.86" fill="none" stroke="#56B4E9" stroke-width="2.5"/>
+<circle cx="64" cy="229.35" r="3.5" fill="#56B4E9" stroke="#56B4E9" stroke-width="2"/>
+<circle cx="200.5" cy="242.6" r="3.5" fill="#56B4E9" stroke="#56B4E9" stroke-width="2"/>
+<circle cx="337" cy="248.58" r="3.5" fill="#56B4E9" stroke="#56B4E9" stroke-width="2"/>
+<circle cx="473.5" cy="252.65" r="3.5" fill="#56B4E9" stroke="#56B4E9" stroke-width="2"/>
+<circle cx="610" cy="252.86" r="3.5" fill="#56B4E9" stroke="#56B4E9" stroke-width="2"/>
+<path d="M64 97.72 L200.5 119.64 L337 130.59 L473.5 134.87 L610 133.95" fill="none" stroke="#009E73" stroke-width="2.5"/>
+<circle cx="64" cy="97.72" r="3.5" fill="#009E73" stroke="#009E73" stroke-width="2"/>
+<circle cx="200.5" cy="119.64" r="3.5" fill="#009E73" stroke="#009E73" stroke-width="2"/>
+<circle cx="337" cy="130.59" r="3.5" fill="#009E73" stroke="#009E73" stroke-width="2"/>
+<circle cx="473.5" cy="134.87" r="3.5" fill="#009E73" stroke="#009E73" stroke-width="2"/>
+<circle cx="610" cy="133.95" r="3.5" fill="#009E73" stroke="#009E73" stroke-width="2"/>
+<text x="618" y="137.95" style="fill:#009E73;font-weight:600">paged, 4% margin</text>
+<text x="618" y="236.1" style="fill:#CC79A7;font-weight:600">oracle, first fit</text>
+<text x="618" y="256.86" style="fill:#56B4E9;font-weight:600">oracle, buddy</text>
+<text x="618" y="292.24" style="fill:#D55E00;font-weight:600">max, first fit</text>
+</svg>

@@ -34,6 +34,16 @@ planner:
 demo *args: build
     cd python && uv run forge-demo {{args}}
 
+# KV-cache block allocator: build, run its tests, and leave kv_trace for the Python comparison with the reference model
+kvcache:
+    cmake -S standalone/kv_cache -B build/kv_cache
+    cmake --build build/kv_cache
+    ctest --test-dir build/kv_cache --output-on-failure
+
+# the KV-cache benchmark: paged against contiguous allocation (about 10 seconds); rewrites docs/data and docs/img
+kvbench: kvcache
+    cd python && uv run forge-kv-benchmark
+
 # correctness harness: compiled code vs PyTorch on every model, front end, configuration and input
 verify: build
     cd python && uv run forge-verify
@@ -47,4 +57,4 @@ memory: build
     cd python && uv run forge-memory
 
 # everything
-check: build lint pytest lit planner
+check: build kvcache lint pytest lit planner

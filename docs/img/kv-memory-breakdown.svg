@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 642" width="760" height="642" role="img" aria-labelledby="t d">
+<title id="t">Where the KV-cache memory is, while it is full</title>
+<desc id="d">Stacked bars: the share of the KV-cache memory that holds token states, is reserved for tokens still to come, is internal fragmentation, or is unallocated, for each allocator, on two workloads.</desc>
+<style>
+  svg { --fg: #1f2328; --muted: #656d76; --grid: #d0d7de; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --fg: #e6edf3; --muted: #9da7b3; --grid: #30363d; --bg: #0d1117; }
+  }
+  text { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; fill: var(--fg); font-size: 12px; }
+  .muted { fill: var(--muted); }
+  .title { font-size: 14px; font-weight: 600; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--muted); stroke-width: 1; }
+  .bg { fill: var(--bg); }
+</style>
+<rect class="bg" width="760" height="642"/>
+<text x="20" y="24" text-anchor="start" class="title">Where the KV-cache memory is, while it is full</text>
+<rect x="190" y="36" width="12" height="12" fill="#009E73"/>
+<text x="207" y="46" text-anchor="start">token states</text>
+<rect x="298.4" y="36" width="12" height="12" fill="#56B4E9"/>
+<text x="315.4" y="46" text-anchor="start">reserved for later</text>
+<rect x="450" y="36" width="12" height="12" fill="#D55E00"/>
+<text x="467" y="46" text-anchor="start">internal fragmentation</text>
+<rect x="630.4" y="36" width="12" height="12" fill="#8c959f"/>
+<text x="647.4" y="46" text-anchor="start">unallocated</text>
+<text x="20" y="70" text-anchor="start" class="title">ShareGPT-like</text>
+<text x="182" y="95" text-anchor="end">max, first fit</text>
+<rect x="190" y="80" width="106.58" height="22" fill="#009E73"/>
+<text x="243.29" y="95" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">20%</text>
+<rect x="296.58" y="80" width="70.67" height="22" fill="#56B4E9"/>
+<text x="331.91" y="95" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">13%</text>
+<rect x="367.25" y="80" width="314.96" height="22" fill="#D55E00"/>
+<text x="524.73" y="95" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">58%</text>
+<rect x="682.21" y="80" width="47.79" height="22" fill="#8c959f"/>
+<text x="706.1" y="95" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<text x="182" y="125" text-anchor="end">pow2, first fit</text>
+<rect x="190" y="110" width="208.56" height="22" fill="#009E73"/>
+<text x="294.28" y="125" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">39%</text>
+<rect x="398.56" y="110" width="138.66" height="22" fill="#56B4E9"/>
+<text x="467.88" y="125" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">26%</text>
+<rect x="537.21" y="110" width="107.9" height="22" fill="#D55E00"/>
+<text x="591.16" y="125" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">20%</text>
+<rect x="645.11" y="110" width="84.89" height="22" fill="#8c959f"/>
+<text x="687.56" y="125" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">16%</text>
+<text x="182" y="155" text-anchor="end">oracle, first fit</text>
+<rect x="190" y="140" width="272.53" height="22" fill="#009E73"/>
+<text x="326.26" y="155" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">50%</text>
+<rect x="462.53" y="140" width="181.63" height="22" fill="#56B4E9"/>
+<text x="553.34" y="155" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">34%</text>
+<rect x="644.16" y="140" width="85.84" height="22" fill="#8c959f"/>
+<text x="687.08" y="155" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">16%</text>
+<text x="182" y="185" text-anchor="end">max, buddy</text>
+<rect x="190" y="170" width="106.58" height="22" fill="#009E73"/>
+<text x="243.29" y="185" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">20%</text>
+<rect x="296.58" y="170" width="70.67" height="22" fill="#56B4E9"/>
+<text x="331.91" y="185" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">13%</text>
+<rect x="367.25" y="170" width="314.96" height="22" fill="#D55E00"/>
+<text x="524.73" y="185" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">58%</text>
+<rect x="682.21" y="170" width="47.79" height="22" fill="#8c959f"/>
+<text x="706.1" y="185" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<text x="182" y="215" text-anchor="end">pow2, buddy</text>
+<rect x="190" y="200" width="156.38" height="22" fill="#009E73"/>
+<text x="268.19" y="215" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">29%</text>
+<rect x="346.38" y="200" width="103.91" height="22" fill="#56B4E9"/>
+<text x="398.34" y="215" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">19%</text>
+<rect x="450.29" y="200" width="231.83" height="22" fill="#D55E00"/>
+<text x="566.21" y="215" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">43%</text>
+<rect x="682.12" y="200" width="47.88" height="22" fill="#8c959f"/>
+<text x="706.06" y="215" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<text x="182" y="245" text-anchor="end">oracle, buddy</text>
+<rect x="190" y="230" width="207.14" height="22" fill="#009E73"/>
+<text x="293.57" y="245" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">38%</text>
+<rect x="397.14" y="230" width="137.73" height="22" fill="#56B4E9"/>
+<text x="466.01" y="245" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">26%</text>
+<rect x="534.87" y="230" width="141.79" height="22" fill="#D55E00"/>
+<text x="605.77" y="245" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">26%</text>
+<rect x="676.66" y="230" width="53.34" height="22" fill="#8c959f"/>
+<text x="703.33" y="245" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">10%</text>
+<text x="182" y="275" text-anchor="end">paged, no margin</text>
+<rect x="190" y="260" width="525.45" height="22" fill="#009E73"/>
+<text x="452.73" y="275" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">97%</text>
+<rect x="715.45" y="260" width="8.84" height="22" fill="#56B4E9"/>
+<rect x="724.29" y="260" width="0.17" height="22" fill="#D55E00"/>
+<rect x="724.47" y="260" width="5.53" height="22" fill="#8c959f"/>
+<text x="182" y="305" text-anchor="end">paged, 4% margin</text>
+<rect x="190" y="290" width="515.09" height="22" fill="#009E73"/>
+<text x="447.55" y="305" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">95%</text>
+<rect x="705.09" y="290" width="8.67" height="22" fill="#56B4E9"/>
+<rect x="713.76" y="290" width="0.17" height="22" fill="#D55E00"/>
+<rect x="713.93" y="290" width="16.07" height="22" fill="#8c959f"/>
+<text x="20" y="356" text-anchor="start" class="title">Alpaca-like</text>
+<text x="182" y="381" text-anchor="end">max, first fit</text>
+<rect x="190" y="366" width="16.13" height="22" fill="#009E73"/>
+<rect x="206.13" y="366" width="11.29" height="22" fill="#56B4E9"/>
+<rect x="217.43" y="366" width="464.78" height="22" fill="#D55E00"/>
+<text x="449.82" y="381" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">86%</text>
+<rect x="682.21" y="366" width="47.79" height="22" fill="#8c959f"/>
+<text x="706.1" y="381" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<text x="182" y="411" text-anchor="end">pow2, first fit</text>
+<rect x="190" y="396" width="202.82" height="22" fill="#009E73"/>
+<text x="291.41" y="411" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">38%</text>
+<rect x="392.82" y="396" width="144.11" height="22" fill="#56B4E9"/>
+<text x="464.87" y="411" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">27%</text>
+<rect x="536.93" y="396" width="125.19" height="22" fill="#D55E00"/>
+<text x="599.52" y="411" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">23%</text>
+<rect x="662.12" y="396" width="67.88" height="22" fill="#8c959f"/>
+<text x="696.06" y="411" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">13%</text>
+<text x="182" y="441" text-anchor="end">oracle, first fit</text>
+<rect x="190" y="426" width="276.45" height="22" fill="#009E73"/>
+<text x="328.23" y="441" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">51%</text>
+<rect x="466.45" y="426" width="198.38" height="22" fill="#56B4E9"/>
+<text x="565.64" y="441" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">37%</text>
+<rect x="664.83" y="426" width="65.17" height="22" fill="#8c959f"/>
+<text x="697.41" y="441" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">12%</text>
+<text x="182" y="471" text-anchor="end">max, buddy</text>
+<rect x="190" y="456" width="16.13" height="22" fill="#009E73"/>
+<rect x="206.13" y="456" width="11.29" height="22" fill="#56B4E9"/>
+<rect x="217.43" y="456" width="464.78" height="22" fill="#D55E00"/>
+<text x="449.82" y="471" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">86%</text>
+<rect x="682.21" y="456" width="47.79" height="22" fill="#8c959f"/>
+<text x="706.1" y="471" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<text x="182" y="501" text-anchor="end">pow2, buddy</text>
+<rect x="190" y="486" width="119.87" height="22" fill="#009E73"/>
+<text x="249.94" y="501" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">22%</text>
+<rect x="309.87" y="486" width="84.53" height="22" fill="#56B4E9"/>
+<text x="352.14" y="501" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">16%</text>
+<rect x="394.4" y="486" width="286.89" height="22" fill="#D55E00"/>
+<text x="537.85" y="501" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">53%</text>
+<rect x="681.3" y="486" width="48.7" height="22" fill="#8c959f"/>
+<text x="705.65" y="501" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<text x="182" y="531" text-anchor="end">oracle, buddy</text>
+<rect x="190" y="516" width="202.43" height="22" fill="#009E73"/>
+<text x="291.22" y="531" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">37%</text>
+<rect x="392.43" y="516" width="143.86" height="22" fill="#56B4E9"/>
+<text x="464.36" y="531" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">27%</text>
+<rect x="536.29" y="516" width="152.45" height="22" fill="#D55E00"/>
+<text x="612.52" y="531" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">28%</text>
+<rect x="688.74" y="516" width="41.26" height="22" fill="#8c959f"/>
+<text x="709.37" y="531" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">8%</text>
+<text x="182" y="561" text-anchor="end">paged, no margin</text>
+<rect x="190" y="546" width="483.06" height="22" fill="#009E73"/>
+<text x="431.53" y="561" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">89%</text>
+<rect x="673.06" y="546" width="51.06" height="22" fill="#56B4E9"/>
+<text x="698.59" y="561" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<rect x="724.12" y="546" width="5.5" height="22" fill="#D55E00"/>
+<rect x="729.62" y="546" width="0.38" height="22" fill="#8c959f"/>
+<text x="182" y="591" text-anchor="end">paged, 4% margin</text>
+<rect x="190" y="576" width="466.42" height="22" fill="#009E73"/>
+<text x="423.21" y="591" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">86%</text>
+<rect x="656.42" y="576" width="49.19" height="22" fill="#56B4E9"/>
+<text x="681.01" y="591" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">9%</text>
+<rect x="705.61" y="576" width="5.3" height="22" fill="#D55E00"/>
+<rect x="710.92" y="576" width="19.08" height="22" fill="#8c959f"/>
+<line class="axis" x1="190" y1="76" x2="190" y2="598"/>
+</svg>

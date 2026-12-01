@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 616" width="760" height="616" role="img" aria-labelledby="t d">
+<title id="t">Requests batched together while the memory is full</title>
+<desc id="d">Bars: the mean number of requests running at once, for each allocator, on two workloads.</desc>
+<style>
+  svg { --fg: #1f2328; --muted: #656d76; --grid: #d0d7de; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --fg: #e6edf3; --muted: #9da7b3; --grid: #30363d; --bg: #0d1117; }
+  }
+  text { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; fill: var(--fg); font-size: 12px; }
+  .muted { fill: var(--muted); }
+  .title { font-size: 14px; font-weight: 600; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .axis { stroke: var(--muted); stroke-width: 1; }
+  .bg { fill: var(--bg); }
+</style>
+<rect class="bg" width="760" height="616"/>
+<text x="20" y="24" text-anchor="start" class="title">Requests batched together while the memory is full</text>
+<text x="20" y="44" text-anchor="start" class="title">ShareGPT-like</text>
+<text x="182" y="69" text-anchor="end">max, first fit</text>
+<rect x="190" y="54" width="99.98" height="22" fill="#D55E00"/>
+<text x="295.98" y="69" text-anchor="start">7.0</text>
+<text x="182" y="99" text-anchor="end">pow2, first fit</text>
+<rect x="190" y="84" width="196.7" height="22" fill="#E69F00"/>
+<text x="392.7" y="99" text-anchor="start">13.8</text>
+<text x="182" y="129" text-anchor="end">oracle, first fit</text>
+<rect x="190" y="114" width="257.57" height="22" fill="#CC79A7"/>
+<text x="453.57" y="129" text-anchor="start">18.0</text>
+<text x="182" y="159" text-anchor="end">max, buddy</text>
+<rect x="190" y="144" width="99.98" height="22" fill="#D55E00"/>
+<text x="295.98" y="159" text-anchor="start">7.0</text>
+<text x="182" y="189" text-anchor="end">pow2, buddy</text>
+<rect x="190" y="174" width="147.13" height="22" fill="#E69F00"/>
+<text x="343.13" y="189" text-anchor="start">10.3</text>
+<text x="182" y="219" text-anchor="end">oracle, buddy</text>
+<rect x="190" y="204" width="195.32" height="22" fill="#56B4E9"/>
+<text x="391.32" y="219" text-anchor="start">13.7</text>
+<text x="182" y="249" text-anchor="end">paged, no margin</text>
+<rect x="190" y="234" width="500" height="22" fill="#0072B2"/>
+<text x="696" y="249" text-anchor="start">35.0</text>
+<text x="182" y="279" text-anchor="end">paged, 4% margin</text>
+<rect x="190" y="264" width="490.1" height="22" fill="#009E73"/>
+<text x="686.1" y="279" text-anchor="start">34.3</text>
+<text x="20" y="330" text-anchor="start" class="title">Alpaca-like</text>
+<text x="182" y="355" text-anchor="end">max, first fit</text>
+<rect x="190" y="340" width="15.88" height="22" fill="#D55E00"/>
+<text x="211.88" y="355" text-anchor="start">7.0</text>
+<text x="182" y="385" text-anchor="end">pow2, first fit</text>
+<rect x="190" y="370" width="202.73" height="22" fill="#E69F00"/>
+<text x="398.73" y="385" text-anchor="start">89.4</text>
+<text x="182" y="415" text-anchor="end">oracle, first fit</text>
+<rect x="190" y="400" width="279.12" height="22" fill="#CC79A7"/>
+<text x="475.12" y="415" text-anchor="start">123.0</text>
+<text x="182" y="445" text-anchor="end">max, buddy</text>
+<rect x="190" y="430" width="15.88" height="22" fill="#D55E00"/>
+<text x="211.88" y="445" text-anchor="start">7.0</text>
+<text x="182" y="475" text-anchor="end">pow2, buddy</text>
+<rect x="190" y="460" width="119.03" height="22" fill="#E69F00"/>
+<text x="315.03" y="475" text-anchor="start">52.5</text>
+<text x="182" y="505" text-anchor="end">oracle, buddy</text>
+<rect x="190" y="490" width="202.42" height="22" fill="#56B4E9"/>
+<text x="398.42" y="505" text-anchor="start">89.2</text>
+<text x="182" y="535" text-anchor="end">paged, no margin</text>
+<rect x="190" y="520" width="500" height="22" fill="#0072B2"/>
+<text x="696" y="535" text-anchor="start">220.4</text>
+<text x="182" y="565" text-anchor="end">paged, 4% margin</text>
+<rect x="190" y="550" width="481.74" height="22" fill="#009E73"/>
+<text x="677.74" y="565" text-anchor="start">212.3</text>
+<line class="axis" x1="190" y1="54" x2="190" y2="580"/>
+</svg>
