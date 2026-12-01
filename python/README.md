@@ -4,7 +4,7 @@ Turns a PyTorch model into ForgeML's own IR, written as `forge`-dialect MLIR tex
 
 It traces the model with `torch.export`, walks the resulting ATen graph one node at a time, and emits one or more `forge.*` lines per node. Anything it does not recognise raises an error instead of being guessed at.
 
-**Status: Phase 2.** The IR has the right structure, types and shapes, and carries the model's real weights. Its output parses in `forge-opt`, which also verifies shapes. See [Weights](#weights) and [Known limits](#known-limits).
+**Status: Phase 2, with a runner (T33).** The IR has the right structure, types and shapes, and carries the model's real weights. Its output parses in `forge-opt`, which also verifies shapes. See [Weights](#weights) and [Known limits](#known-limits).
 
 ## Quick start
 
@@ -53,6 +53,79 @@ uv run --project python python examples/run_importer.py examples/toy_mlp.py
 ```
 
 The runner loads the `.py` file, instantiates the first `nn.Module` class defined in it, feeds it a fixed `torch.zeros(8, 10)` input, and prints the model, its output shapes, and the MLIR. The examples are `toy_mlp.py` (Linear + ReLU), `linear.py` (Linear without bias) and `mlp_two_output.py` (two outputs).
+
+### Compiling and running: `forge-run`
+
+`uv sync` installs a `forge-run` command. It imports a model, compiles it with `forge-opt`, lowers it to LLVM and runs it on the CPU, in one step. It needs the built compiler (`just build`) and LLVM's `mlir-opt` and `mlir-runner` (`LLVM_PREFIX`, default `/opt/homebrew/opt/llvm`).
+
+```bash
+cd python
+uv run forge-run ../examples/toy_mlp.py --input-shape 8,10 --check
+uv run forge-run model.onnx                    # the input shape comes from the file
+uv run forge-run model.onnx --emit linalg      # print the IR of a stage instead of running it
+```
+
+| Option | Meaning |
+|---|---|
+| `MODEL` | a `.onnx` file, or a `.py` file whose first `nn.Module` class is used (its constructor must need no arguments) |
+| `--input-shape 1,40` | required for `.py`; for `.onnx` it defaults to the file's own input shape |
+| `--seed N` | seed of the random input (default 0) |
+| `--opt-level` | how much of the compiler runs: `lower` (only the lowering to linalg), `pipeline` (fusion, tile choice, memory plan), `tile` (the tiles as `scf.for` loops), `vectorize` (the default: the tiles as vector ops) |
+| `--budget`, `--acc-budget` | the tile budgets in bytes, as for `--forge-pipeline`; small ones give several tiles |
+| `--emit forge\|linalg\|llvm` | print the IR at that stage and stop |
+| `--check` | `.py` only: also run the model in PyTorch and compare (`rtol = atol = 1e-4`); exit code 1 if it differs |
+
+The default level `vectorize` is slow for a model whose tiles are large and partial (about 20 seconds for a 40 x 48 x 20 MLP; see "How slow, measured" in `docs/tiling-design.md`). A small `--budget` or `--opt-level tile` avoids it.
+
+The output is printed by `printMemrefF32`, which keeps about seven significant digits, so that is the precision of what you see (and of `--check`). The same pieces are available from Python in `forge_importer.execute` (`lower`, `to_llvm`, `execute`, `compile_and_run`). Every error the user can cause (missing file, unsupported op, bad shape, a tool that is not installed) prints one line starting `forge-run:` and exits with code 1.
+
+### Peak memory: `forge-memory`
+
+```bash
+just memory                   # or: cd python && uv run forge-memory [--case mlp-4]
+```
+
+For four models, the three numbers the planner reports (`no reuse`: every intermediate in its own buffer; `lower bound`: the most bytes alive at once; `arena`: what the planner's offsets need) with and without fusion, and **`CPU peak`**: the peak heap of the program that really runs, counted by `forge-bench --memory`. The planner's offsets are not used by the CPU path (the lowering bufferizes on its own), so `arena` is what a plan-using allocator could reach and `CPU peak` is what the program uses. The numbers, and what they say, are in [docs/writeup.md](../docs/writeup.md).
+
+The command exits 1 if any program leaks (frees less than it allocates).
+
+### The tour: `forge-demo`
+
+```bash
+just demo                     # or: cd python && uv run forge-demo [--model convnet] [--out DIR] [--full]
+```
+
+Takes a small seeded model through every stage and prints each one with the `forge-opt` command that does it, an op summary, and an excerpt of the IR; then runs the compiled model and compares it with PyTorch. The tile budget defaults to 4096 bytes (16 x 16 x 16 tiles), so the loops are visible and no tile is partial. `--out DIR` writes the IR of every stage to files you can feed back to `forge-opt`. The top-level [README](../README.md) shows its output.
+
+### The correctness harness: `forge-verify`
+
+```bash
+just verify                   # or: cd python && uv run forge-verify [--quick] [--case NAME]
+```
+
+```
+toy-mlp                   48/ 48 ok   worst error uses 4.1% of the tolerance
+two-layer-mlp             48/ 48 ok   ...
+tolerance: rtol=0.0001, atol=0.0001
+```
+
+It runs four fixed models (a Linear + ReLU, a two-layer MLP, a small convolution net, and the same convnet with a batch of two, which the im2col rewrite leaves alone) through **both front ends** (PyTorch, and ONNX exported with the legacy exporter), **six compiler configurations** (`lower`, `pipeline`, `tile` and `vectorize`, the last two both with the default tile budget and with a 4096-byte one that cuts these small problems into tiles with partial edges), and **four inputs** (random, all zero, large, all negative). Each result is compared with PyTorch eager for the same input. 
+
+A result passes when `|got - want| <= atol + rtol * |want|` for every element, with `rtol = atol = 1e-4`. The table shows how much of that the worst element used (1.0 is the limit); today it is about 4%. The remaining difference is f32 arithmetic done in another order (tiles sum in tile order, PyTorch in its own) plus the seven digits the runner prints. `--quick` uses two inputs and three configurations (a fifth of the work) and is what the test suite runs. Exit code 1 if anything is outside the tolerance.
+
+What it does not cover: the models are small and fixed (no random model generation), only the operators the importers support, f32 only, and each input is a single value of the family (no sweep over shapes).
+
+### Kernel latency: `forge-benchmark`
+
+```bash
+just bench                    # or: cd python && uv run forge-benchmark [--quick] [--kernel conv2d] [--ablation]
+```
+
+GFLOP/s of a matmul, a fused linear (bias and ReLU) and a convolution, **untiled**, **tiled**, **vectorized** at the tile size the compiler picks, and **vectorized with the smallest tiles**, next to PyTorch's own CPU kernel on one thread. The results, and what they say, are in [docs/benchmark.md](../docs/benchmark.md).
+
+`--ablation` crosses fusion with tiling and vectorization on the kernels fusion applies to, all at one tile size.
+
+Only the kernel is timed. `forge-bench` (C++, `tools/forge-bench`) JIT-compiles the program with LLVM's `ExecutionEngine` at -O3 and calls it in a loop; the import, the passes, the lowering and the JIT are outside the clock. Before a time is reported, the result of the code that was timed is compared with PyTorch's (a sum of its elements and a sum weighted by position, which catches a permuted result), so a fast wrong kernel is an error, not a row. `forge-bench` needs `just build`.
 
 ### Checking the output with `forge-opt`
 
@@ -196,4 +269,8 @@ Tests live in `tests/test_importer.py`: exact-text goldens for the canonical mod
 
 `tests/test_tiling_coverage.py` reads the loops that `--forge-apply-tiling` emits back out of the IR and checks that they cover the iteration space exactly, for random sizes and tiles.
 
-`tests/test_lowering.py` goes one step further and runs the code. It lowers the result to linalg (`--convert-forge-to-linalg`), bufferizes it and lowers it to LLVM with LLVM's `mlir-opt`, runs it on the CPU with `mlir-runner` (`tests/run_mlir.py` does this), and compares the output with PyTorch's. It also runs the tiled code (`--forge-apply-tiling`) with tiles that leave partial last tiles, non-square tiles and a three-dimensional input, with and without `--forge-vectorize` (vector contractions, masks for the partial tiles). It needs those two tools from the LLVM install (`LLVM_PREFIX`, default `/opt/homebrew/opt/llvm`) and is skipped without them.
+`tests/test_bench.py` tests the benchmark: that only the kernel is timed, that time grows with the work (so the optimizer has not removed it), that LLVM's optimization level reaches the JIT, that a wrong or permuted result is an error, and that the FLOP counts are right.
+
+`tests/test_verify.py` tests the harness (`forge_importer/verify.py`) itself, mostly by feeding it wrong results: a damaged weight, an offset output, NaN, a wrong shape.
+
+`tests/test_lowering.py` goes one step further and runs the code. It lowers the result to linalg (`--convert-forge-to-linalg`), bufferizes it and lowers it to LLVM with LLVM's `mlir-opt`, runs it on the CPU with `mlir-runner` (`forge_importer/execute.py` does this), and compares the output with PyTorch's. It also runs the tiled code (`--forge-apply-tiling`) with tiles that leave partial last tiles, non-square tiles and a three-dimensional input, with and without `--forge-vectorize` (vector contractions, masks for the partial tiles). It needs those two tools from the LLVM install (`LLVM_PREFIX`, default `/opt/homebrew/opt/llvm`) and is skipped without them.
