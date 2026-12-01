@@ -5,6 +5,7 @@
 #include "memory_planner/check.h"
 #include "mlir/IR/PatternMatch.h"
 #include "mlir/Pass/Pass.h"
+#include "memory_planner/tile.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
 using namespace mlir;
@@ -139,12 +140,76 @@ struct FusePass : PassWrapper<FusePass, OperationPass<func::FuncOp>> {
   }
 };
 
+// Picks a tile for every forge.linear and forge.matmul from the memory limits and records it:
+// forge.tile = [Tm, Tn, Tk] and forge.tile_bytes = [staged, accumulator]. No loops are emitted.
+struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
+  MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(TilePass)
+
+  // Options are not copyable, so the pass needs its own copy constructor.
+  TilePass() = default;
+  TilePass(const TilePass &other) : PassWrapper(other) {}
+
+  Option<int64_t> budget{*this, "budget", llvm::cl::desc("Bytes of staged input slices"),
+                         llvm::cl::init(planner::TileConfig().budget)};
+  Option<int64_t> accBudget{*this, "acc-budget",
+                            llvm::cl::desc("Bytes of fp32 accumulator tile"),
+                            llvm::cl::init(planner::TileConfig().acc_budget)};
+  Option<int64_t> stages{*this, "stages", llvm::cl::desc("Input slices kept in flight"),
+                         llvm::cl::init(planner::TileConfig().stages)};
+
+  StringRef getArgument() const final { return "forge-tile"; }
+  StringRef getDescription() const final {
+    return "Choose tile sizes for matmul-like ops from a memory budget";
+  }
+
+  // `lhs` is [..., M, K] and `rhs` is [K, N]; leading dimensions of lhs fold into M.
+  LogicalResult tileOp(Operation *op, Value lhs, Value rhs) {
+    auto in = cast<RankedTensorType>(lhs.getType());
+    auto weight = cast<RankedTensorType>(rhs.getType());
+    if (!in.hasStaticShape() || !weight.hasStaticShape() || !in.getElementType().isIntOrFloat())
+      return op->emitError("tiling needs static shapes, got ") << in << " and " << weight;
+    int64_t M = 1;
+    for (int64_t d : in.getShape().drop_back())
+      M *= d;
+    int64_t elem = (in.getElementType().getIntOrFloatBitWidth() + 7) / 8;
+
+    planner::TileConfig config;
+    config.budget = budget;
+    config.acc_budget = accBudget;
+    config.stages = stages;
+    planner::Tile tile;
+    std::string error;
+    if (!planner::choose_tile(M, weight.getDimSize(1), in.getShape().back(), elem, config, tile,
+                              error))
+      return op->emitError(error);
+
+    Builder b(op->getContext());
+    op->setAttr("forge.tile", b.getDenseI64ArrayAttr({tile.m, tile.n, tile.k}));
+    op->setAttr("forge.tile_bytes", b.getDenseI64ArrayAttr({tile.staged_bytes, tile.acc_bytes}));
+    return success();
+  }
+
+  void runOnOperation() override {
+    WalkResult result = getOperation().walk([&](Operation *op) {
+      LogicalResult r = success();
+      if (auto linear = dyn_cast<LinearOp>(op))
+        r = tileOp(op, linear.getInput(), linear.getWeight());
+      else if (auto matmul = dyn_cast<MatmulOp>(op))
+        r = tileOp(op, matmul.getLhs(), matmul.getRhs());
+      return failed(r) ? WalkResult::interrupt() : WalkResult::advance();
+    });
+    if (result.wasInterrupted())
+      signalPassFailure();
+  }
+};
+
 } // namespace
 
 void registerForgePasses() {
   PassRegistration<PrintLivenessPass>();
   PassRegistration<MemoryPlanPass>();
   PassRegistration<FusePass>();
+  PassRegistration<TilePass>();
 }
 
 } // namespace forge
