@@ -1,18 +1,28 @@
 """Translates a supported PyTorch subset into forge-dialect MLIR text.
 
-Supported subset (Phase 1): single-input, single-output models built from
-nn.Linear and ReLU. Anything else raises UnsupportedOpError rather than
-silently producing wrong IR.
+Supported subset: single-input models built from nn.Linear and ReLU. Anything
+else raises UnsupportedOpError rather than silently producing wrong IR.
+
+Weights are real. A constant whose elements are all equal is written as a splat
+(`dense<0.0>`), a small one is written out, and a large one becomes
+`dense_resource<name>` with its bytes in a trailer at the end of the text.
 """
 
+import struct
 from dataclasses import dataclass, field
 
+import numpy as np
 import torch
-from torch.export import export
+from torch.export import ExportedProgram, export
 
 
 class UnsupportedOpError(NotImplementedError):
     """Raised when the exported graph uses an op outside the supported subset."""
+
+
+# Constants with more elements than this are not written out in the IR text. They become
+# `dense_resource<name>` and their bytes go in a trailer at the end of the file.
+INLINE_LIMIT = 16
 
 
 @dataclass
@@ -21,12 +31,58 @@ class EmitContext:
 
     value_names: dict[str, str] = field(default_factory=dict)
     lines: list[str] = field(default_factory=list)
+    resources: dict[str, str] = field(default_factory=dict)  # name -> hex-encoded bytes
     _counter: int = 0
 
     def fresh_ssa(self) -> str:
         ssa = self._counter
         self._counter += 1
         return f"%{ssa}"
+
+
+def placeholder_tensor(exported: ExportedProgram, name: str) -> torch.Tensor:
+    """The value behind a parameter, buffer or constant placeholder."""
+    signature = exported.graph_signature
+    keys = {
+        **signature.inputs_to_parameters,
+        **signature.inputs_to_buffers,
+        **signature.inputs_to_lifted_tensor_constants,
+    }
+    if name not in keys:
+        raise UnsupportedOpError(f"placeholder {name!r} has no known value")
+    return {**exported.constants, **exported.state_dict}[keys[name]]
+
+
+def float_text(value: np.float32) -> str:
+    """Shortest text that reads back as the same f32, always with a decimal point."""
+    text = str(value)
+    return text.replace("e", ".0e") if "e" in text and "." not in text else text
+
+
+def nested_text(values: np.ndarray) -> str:
+    if values.ndim == 0:
+        return float_text(np.float32(values))
+    return "[" + ", ".join(nested_text(v) for v in values) + "]"
+
+
+def const_attr(name: str, value: torch.Tensor, ctx: EmitContext) -> str:
+    """The attribute of a forge.const holding `value`: a splat, the values written out, or a
+    resource. `value` must already be f32 (tensor_type rejects anything else)."""
+    data = value.detach().cpu().contiguous().numpy()
+    if data.size == 0:
+        raise UnsupportedOpError(f"constant {name!r} is empty")
+    if not np.isfinite(data).all():
+        raise UnsupportedOpError(f"constant {name!r} has NaN or infinity")
+    bits = data.view(np.uint32)  # compare bits, so 0.0 and -0.0 are not one value
+    if (bits == bits.flat[0]).all():
+        return f"dense<{float_text(data.flat[0])}>"
+    if data.size <= INLINE_LIMIT:
+        return f"dense<{nested_text(data)}>"
+    # MLIR resource blob: a 4-byte little-endian alignment, then the raw little-endian data
+    ctx.resources[name] = (
+        "0x" + struct.pack("<I", 4).hex() + data.astype("<f4").tobytes().hex()
+    )
+    return f"dense_resource<{name}>"
 
 
 def as_node(arg: object) -> torch.fx.Node:
@@ -153,7 +209,8 @@ def import_module(model: torch.nn.Module, example_input: torch.Tensor) -> str:
 
             ssa = ctx.fresh_ssa()
             type_str = tensor_type(node.meta["val"].shape, node.meta["val"].dtype)
-            ctx.lines.append(f"{ssa} = forge.const dense<0.0> : {type_str}")
+            attr = const_attr(node.name, placeholder_tensor(exported, node.name), ctx)
+            ctx.lines.append(f"{ssa} = forge.const {attr} : {type_str}")
             ctx.value_names[node.name] = f"{ssa}"
 
         elif node.op == "call_function":
@@ -188,4 +245,10 @@ def import_module(model: torch.nn.Module, example_input: torch.Tensor) -> str:
 
     body = "\n".join(f"  {line}" for line in ctx.lines)
     mlir_text = f"func.func @main(%arg0: {input_nodes_type}) -> {header_output} {{\n{body}\n}}\n"
+    if ctx.resources:
+        entries = ",\n".join(f'      {k}: "{v}"' for k, v in ctx.resources.items())
+        mlir_text += (
+            "\n{-#\n  dialect_resources: {\n    builtin: {\n"
+            f"{entries}\n    }}\n  }}\n#-}}\n"
+        )
     return mlir_text

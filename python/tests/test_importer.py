@@ -9,6 +9,7 @@ one type and used as another, or a matmul whose shapes do not multiply.
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
@@ -64,6 +65,37 @@ func.func @main(%arg0: tensor<8x10xf32>) -> (tensor<8x4xf32>, tensor<8x4xf32>) {
 
 def _x(*shape: int, dtype: torch.dtype = torch.float32) -> torch.Tensor:
     return torch.randn(*shape).to(dtype)
+
+
+def _zeroed(model: nn.Module) -> nn.Module:
+    """All parameters zero, so golden text does not depend on random initialisation."""
+    with torch.no_grad():
+        for p in model.parameters():
+            p.zero_()
+    return model
+
+
+def _counting(model: nn.Module) -> nn.Module:
+    """Parameter values (i - n/2) / 8 in index order: exact in f32 and easy to read."""
+    with torch.no_grad():
+        for p in model.parameters():
+            n = p.numel()
+            p.copy_((torch.arange(n, dtype=torch.float32).reshape(p.shape) - n / 2) / 8)
+    return model
+
+
+def _body(text: str) -> str:
+    """The function without the resource trailer that follows it."""
+    return text.split("\n{-#")[0]
+
+
+def _resource_values(text: str, name: str) -> np.ndarray:
+    """The f32 values stored under resource `name`, read back from the hex blob."""
+    m = re.search(rf'^\s*{name}: "0x([0-9a-f]+)",?$', text, re.MULTILINE)
+    assert m, f"no resource named {name}"
+    raw = bytes.fromhex(m.group(1))
+    assert raw[:4] == (4).to_bytes(4, "little"), "bad alignment header"
+    return np.frombuffer(raw[4:], dtype="<f4")
 
 
 class _Apply(nn.Module):
@@ -140,7 +172,7 @@ def _dims(tensor_type: str) -> list[int]:
 
 
 def _assert_valid_ir(text: str) -> None:
-    lines = text.rstrip("\n").splitlines()
+    lines = _body(text).rstrip("\n").splitlines()
     # one result is bare (`-> T`); several are parenthesised (`-> (T1, T2)`)
     results = rf"{_TENSOR_TYPE}|\({_TENSOR_TYPE}(?:, {_TENSOR_TYPE})+\)"
     header = re.fullmatch(
@@ -181,7 +213,9 @@ def _assert_valid_ir(text: str) -> None:
         assert name not in types, f"{name} is defined twice"
 
         if op == "const":
-            c = re.fullmatch(rf"dense<[^>]*> : ({_TENSOR_TYPE})", rest)
+            c = re.fullmatch(
+                rf"(?:dense<[^>]*>|dense_resource<\w+>) : ({_TENSOR_TYPE})", rest
+            )
             assert c, f"bad const: {line!r}"
             types[name] = c.group(1)
         elif op in ("transpose", "matmul"):
@@ -233,12 +267,12 @@ def _assert_valid_ir(text: str) -> None:
 
 
 def test_single_linear_relu_matches_golden_output():
-    model = nn.Sequential(nn.Linear(10, 32), nn.ReLU())
+    model = _zeroed(nn.Sequential(nn.Linear(10, 32), nn.ReLU()))
     assert import_module(model, _x(8, 10)) == TOY_MLP_IR
 
 
 def test_two_layer_mlp_matches_golden_output():
-    model = nn.Sequential(nn.Linear(10, 16), nn.ReLU(), nn.Linear(16, 4))
+    model = _zeroed(nn.Sequential(nn.Linear(10, 16), nn.ReLU(), nn.Linear(16, 4)))
     assert import_module(model, _x(8, 10)) == TWO_LAYER_IR
 
 
@@ -268,7 +302,7 @@ def test_linear_without_relu_returns_the_bias_add():
     text = import_module(nn.Linear(10, 4), _x(8, 10))
     _assert_valid_ir(text)
     assert "forge.relu" not in text
-    op_before_return = text.strip().splitlines()[-3]
+    op_before_return = _body(text).strip().splitlines()[-3]
     assert "forge.add" in op_before_return
 
 
@@ -300,7 +334,7 @@ def test_add_of_input_with_itself():
 
 
 def test_two_outputs_match_golden_output():
-    assert import_module(_TwoOutputs(), _x(8, 10)) == TWO_OUTPUT_IR
+    assert import_module(_zeroed(_TwoOutputs()), _x(8, 10)) == TWO_OUTPUT_IR
 
 
 @pytest.mark.parametrize(
@@ -316,7 +350,7 @@ def test_every_output_is_returned_and_declared(make_model, n_outputs):
     text = import_module(make_model(), _x(8, 10))
     _assert_valid_ir(text)
 
-    lines = text.splitlines()
+    lines = _body(text).splitlines()
     declared = re.search(r"-> (.*) \{$", lines[0]).group(1)
     returned = lines[-2].removeprefix("return ").split(" : ")[0].split(", ")
     assert declared.count("tensor<") == n_outputs, "header lists the wrong result count"
@@ -419,6 +453,116 @@ def test_output_depends_on_input_shape_not_input_values():
     )
 
 
+# --- real weights ----------------------------------------------------------
+
+
+def _real_weights_model() -> nn.Module:
+    """One of each kind of constant: two resources (the 20-value weights), a splat (the first
+    bias is zero) and values written out (the second bias)."""
+    model = _counting(nn.Sequential(nn.Linear(5, 4), nn.ReLU(), nn.Linear(4, 5)))
+    with torch.no_grad():
+        model[0].bias.zero_()
+    return model
+
+
+def test_small_weights_are_written_out():
+    text = import_module(_counting(nn.Linear(3, 2)), _x(1, 3))
+    assert (
+        "forge.const dense<[[-0.375, -0.25, -0.125], [0.0, 0.125, 0.25]]> : tensor<2x3xf32>"
+        in text
+    )
+    assert "forge.const dense<[-0.125, 0.0]> : tensor<2xf32>" in text
+    assert "dialect_resources" not in text
+
+
+def test_equal_elements_become_a_splat_however_large():
+    model = nn.Linear(40, 30)
+    with torch.no_grad():
+        model.weight.fill_(1.5)
+        model.bias.zero_()
+    text = import_module(model, _x(2, 40))
+    assert "forge.const dense<1.5> : tensor<30x40xf32>" in text
+    assert "forge.const dense<0.0> : tensor<30xf32>" in text
+    assert "dialect_resources" not in text
+
+
+def test_large_weights_become_a_resource_with_the_exact_bytes():
+    model = _counting(nn.Linear(5, 4))
+    text = import_module(model, _x(2, 5))
+    assert "forge.const dense_resource<p_weight> : tensor<4x5xf32>" in text
+    assert text.rstrip().endswith("#-}")
+    assert np.array_equal(
+        _resource_values(text, "p_weight"), model.weight.detach().numpy().ravel()
+    )
+
+
+def test_sixteen_elements_are_written_out_and_seventeen_become_a_resource():
+    sixteen = import_module(_counting(nn.Linear(4, 4)), _x(1, 4))
+    assert "forge.const dense<[[" in sixteen and "dialect_resources" not in sixteen
+    seventeen = import_module(_counting(nn.Linear(17, 1)), _x(1, 17))
+    assert "forge.const dense_resource<p_weight> : tensor<1x17xf32>" in seventeen
+
+
+def test_several_resources_are_separated_by_commas():
+    """MLIR needs a comma between resource entries. One entry alone would hide a missing one,
+    and a model with a large weight and a large bias has two."""
+    text = import_module(_counting(nn.Linear(20, 20)), _x(1, 20))
+    assert '",\n      p_bias: "0x' in text
+    assert text.count('"0x') == 2 and text.rstrip().endswith("#-}")
+
+
+def test_a_big_tensor_is_imported_exactly():
+    torch.manual_seed(0)
+    model = nn.Linear(512, 512)  # 262144 weights
+    text = import_module(model, _x(2, 512))
+    assert np.array_equal(
+        _resource_values(text, "p_weight"), model.weight.detach().numpy().ravel()
+    )
+
+
+def test_negative_zero_is_not_mistaken_for_a_splat():
+    model = nn.Linear(2, 1)
+    with torch.no_grad():
+        model.weight.copy_(torch.tensor([[-0.0, 0.0]]))
+        model.bias.zero_()
+    assert "forge.const dense<[[-0.0, 0.0]]> : tensor<1x2xf32>" in import_module(
+        model, _x(1, 2)
+    )
+
+
+def test_tiny_and_huge_numbers_keep_a_decimal_point():
+    model = nn.Linear(2, 1)
+    with torch.no_grad():
+        model.weight.copy_(torch.tensor([[1e-5, 3e38]]))
+        model.bias.zero_()
+    assert "dense<[[1.0e-05, 3.0e+38]]>" in import_module(model, _x(1, 2))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+def test_non_finite_weights_are_rejected(bad):
+    model = nn.Linear(2, 1)
+    with torch.no_grad():
+        model.weight.copy_(torch.tensor([[1.0, bad]]))
+    with pytest.raises(UnsupportedOpError, match="NaN or infinity"):
+        import_module(model, _x(1, 2))
+
+
+def test_buffers_and_constants_carry_their_values():
+    class AddBoth(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.register_buffer("b", torch.tensor([1.0, 2.0, 3.0, 4.0]))
+            self.c = torch.tensor([5.0, 6.0, 7.0, 8.0])
+
+        def forward(self, x):
+            return x + self.b + self.c
+
+    text = import_module(AddBoth(), _x(3, 4))
+    _assert_valid_ir(text)
+    assert "forge.const dense<[1.0, 2.0, 3.0, 4.0]> : tensor<4xf32>" in text
+    assert "forge.const dense<[5.0, 6.0, 7.0, 8.0]> : tensor<4xf32>" in text
+
+
 # --- lit fixtures ----------------------------------------------------------
 
 # test/Forge/Inputs holds importer output that the lit tests feed to forge-opt.
@@ -431,13 +575,21 @@ LIT_INPUTS = Path(__file__).resolve().parents[2] / "test" / "Forge" / "Inputs"
     [
         pytest.param(
             "two_layer.mlir",
-            lambda: nn.Sequential(nn.Linear(10, 16), nn.ReLU(), nn.Linear(16, 4)),
+            lambda: _zeroed(
+                nn.Sequential(nn.Linear(10, 16), nn.ReLU(), nn.Linear(16, 4))
+            ),
             id="two-layer",
         ),
-        pytest.param("two_output.mlir", _TwoOutputs, id="two-output"),
+        pytest.param(
+            "two_output.mlir", lambda: _zeroed(_TwoOutputs()), id="two-output"
+        ),
         pytest.param("input_and_result.mlir", _InputAndResult, id="input-and-result"),
         pytest.param("same_value_twice.mlir", _SameValueTwice, id="same-value-twice"),
+        pytest.param(
+            "real_weights.mlir", lambda: _real_weights_model(), id="real-weights"
+        ),
     ],
 )
 def test_lit_input_matches_importer_output(name, make_model):
-    assert import_module(make_model(), _x(8, 10)) == (LIT_INPUTS / name).read_text()
+    x = _x(3, 5) if name == "real_weights.mlir" else _x(8, 10)
+    assert import_module(make_model(), x) == (LIT_INPUTS / name).read_text()

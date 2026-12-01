@@ -4,7 +4,7 @@ Turns a PyTorch model into ForgeML's own IR, written as `forge`-dialect MLIR tex
 
 It traces the model with `torch.export`, walks the resulting ATen graph one node at a time, and emits one or more `forge.*` lines per node. Anything it does not recognise raises an error instead of being guessed at.
 
-**Status: Phase 1.** The IR has the right structure and types and parses in `forge-opt`, but every weight is a placeholder zero and the dialect does not check shapes yet. See [Known limits](#known-limits).
+**Status: Phase 2.** The IR has the right structure, types and shapes, and carries the model's real weights. Its output parses in `forge-opt`, which also verifies shapes. See [Weights](#weights) and [Known limits](#known-limits).
 
 ## Quick start
 
@@ -103,10 +103,40 @@ The importer never approximates. It raises `UnsupportedOpError`, with a message 
 | A scalar where a tensor is expected, e.g. `x + 5` | `expected a tensor operand, got 5` |
 | A returned value that is not a tensor | `non-tensor output: None` |
 
+## Weights
+
+Every parameter, buffer and constant of the model becomes a `forge.const` with its real values, in one of three forms:
+
+| when | form | example |
+|---|---|---|
+| all elements are the same (a zero bias, say), any size | a splat | `dense<0.0>` |
+| 16 elements or fewer | the values, written out | `dense<[[-0.375, -0.25, -0.125], [0.0, 0.125, 0.25]]>` |
+| more than 16 elements | a named resource | `dense_resource<p_0_weight>` |
+
+A resource keeps its bytes out of the function, in a trailer at the end of the text: a 4-byte alignment header, then the raw little-endian `f32` data in hex.
+
+```mlir
+%0 = forge.const dense_resource<p_0_weight> : tensor<4x5xf32>
+...
+
+{-#
+  dialect_resources: {
+    builtin: {
+      p_0_weight: "0x040000000000a0bf000090bf...",
+      p_2_weight: "0x04000000..."
+    }
+  }
+#-}
+```
+
+This is MLIR's own format for large constants, so `forge-opt` reads it and prints it back unchanged. A 4096 x 4096 layer (64 MiB of weights, a 134 MB text) imports in about two seconds and `forge-opt` reads it in under one.
+
+The weights stay in PyTorch's layout. A linear layer still emits `forge.transpose` on its weight; folding that away at compile time is a job for a compiler pass, not for the importer. `NaN`, infinity and empty tensors are rejected with `UnsupportedOpError`.
+
 ## Known limits
 
-- **Weights are placeholders.** Every parameter and buffer becomes `dense<0.0>`. The IR proves structure and shapes, not numbers, so it cannot yet be used to check numerical correctness. Real weights are planned for a later phase.
-- **Text only, and shapes are not verified.** The `forge` dialect is defined in C++ (`include/Forge/ForgeOps.td`), and the output of every supported model parses with `build/bin/forge-opt`. That proves syntax and type consistency, not shape correctness: ops accept any shapes until the verifiers land (T12). The tests use a small structural checker for shapes in the meantime.
+- **Weights are not transformed.** They keep PyTorch's layout (see [Weights](#weights)), and nothing yet folds the weight transposes at compile time.
+- **Text only.** The `forge` dialect is defined in C++ (`include/Forge/ForgeOps.td`), and the output of every supported model parses with `build/bin/forge-opt`, which also checks shapes through the op verifiers. The tests keep a small structural checker for shapes as a second opinion.
 - **Narrow scope:** `float32`, a single input, static shapes, no control flow, and only the four operators in the table.
 - **Dict and nested outputs are flattened** into a positional tuple, so key names are lost.
 - **Inputs with more than two dimensions** are emitted as written. For `aten.linear` with a 3-D input the matmul line is well-formed, but whether `forge.matmul` means a batched matmul is undecided until the dialect is defined.
