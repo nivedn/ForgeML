@@ -24,3 +24,21 @@ func.func @batched_matmul(%x: tensor<4x8x10xf32>, %w: tensor<10x32xf32>) -> tens
   %0 = forge.matmul %x, %w : (tensor<4x8x10xf32>, tensor<10x32xf32>) -> tensor<4x8x32xf32>
   return %0 : tensor<4x8x32xf32>
 }
+
+// The fused form of linear + bias (+ relu): the weight is already [K, N].
+// CHECK-LABEL: func.func @fused_linear
+func.func @fused_linear(%x: tensor<8x10xf32>, %w: tensor<10x32xf32>, %b: tensor<32xf32>) -> (tensor<8x32xf32>, tensor<8x32xf32>) {
+  // CHECK: forge.linear %arg0, %arg1, %arg2 : (tensor<8x10xf32>, tensor<10x32xf32>, tensor<32xf32>) -> tensor<8x32xf32>
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x32xf32>, tensor<32xf32>) -> tensor<8x32xf32>
+  // CHECK: forge.linear %arg0, %arg1, %arg2 {relu} : (tensor<8x10xf32>, tensor<10x32xf32>, tensor<32xf32>) -> tensor<8x32xf32>
+  %1 = forge.linear %x, %w, %b {relu} : (tensor<8x10xf32>, tensor<10x32xf32>, tensor<32xf32>) -> tensor<8x32xf32>
+  return %0, %1 : tensor<8x32xf32>, tensor<8x32xf32>
+}
+
+// A leading batch dimension on the input is allowed, as for forge.matmul.
+// CHECK-LABEL: func.func @batched_linear
+func.func @batched_linear(%x: tensor<4x8x10xf32>, %w: tensor<10x32xf32>, %b: tensor<32xf32>) -> tensor<4x8x32xf32> {
+  // CHECK: forge.linear
+  %0 = forge.linear %x, %w, %b {relu} : (tensor<4x8x10xf32>, tensor<10x32xf32>, tensor<32xf32>) -> tensor<4x8x32xf32>
+  return %0 : tensor<4x8x32xf32>
+}

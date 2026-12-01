@@ -38,5 +38,33 @@ LogicalResult MatmulOp::verify() {
   return success();
 }
 
+LogicalResult LinearOp::verify() {
+  auto in = dyn_cast<RankedTensorType>(getInput().getType());
+  auto weight = dyn_cast<RankedTensorType>(getWeight().getType());
+  auto bias = dyn_cast<RankedTensorType>(getBias().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!in || !weight || !bias || !out)
+    return emitOpError("expects ranked tensor types");
+  if (in.getRank() < 2 || weight.getRank() != 2)
+    return emitOpError("expects input of rank >= 2 and weight of rank 2");
+  if (bias.getRank() != 1)
+    return emitOpError("expects a rank-1 bias, got rank ") << bias.getRank();
+  Type elem = in.getElementType();
+  if (weight.getElementType() != elem || bias.getElementType() != elem ||
+      out.getElementType() != elem)
+    return emitOpError("element types of input, weight, bias and result must match");
+  if (in.getShape().back() != weight.getDimSize(0))
+    return emitOpError("inner dimensions do not agree: input has ")
+           << in.getShape().back() << ", weight has " << weight.getDimSize(0);
+  if (bias.getDimSize(0) != weight.getDimSize(1))
+    return emitOpError("bias length does not match the weight's output size: bias has ")
+           << bias.getDimSize(0) << ", weight has " << weight.getDimSize(1);
+  SmallVector<int64_t> expected(in.getShape());
+  expected.back() = weight.getDimSize(1);
+  if (out.getShape() != ArrayRef<int64_t>(expected))
+    return emitOpError("result shape does not match input[..., M, K] x weight[K, N]");
+  return success();
+}
+
 #define GET_OP_CLASSES
 #include "Forge/ForgeOps.cpp.inc"

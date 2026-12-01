@@ -69,3 +69,68 @@ func.func @add_dtype(%a: tensor<8x32xf32>, %b: tensor<32xf64>) {
   %0 = forge.add %a, %b : (tensor<8x32xf32>, tensor<32xf64>) -> tensor<8x32xf32>
   return
 }
+
+
+// -----
+
+func.func @linear_inner_dims(%x: tensor<8x10xf32>, %w: tensor<11x4xf32>, %b: tensor<4xf32>) {
+  // expected-error@+1 {{inner dimensions do not agree: input has 10, weight has 11}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<11x4xf32>, tensor<4xf32>) -> tensor<8x4xf32>
+  return
+}
+
+// -----
+
+func.func @linear_bias_length(%x: tensor<8x10xf32>, %w: tensor<10x4xf32>, %b: tensor<5xf32>) {
+  // expected-error@+1 {{bias length does not match the weight's output size: bias has 5, weight has 4}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x4xf32>, tensor<5xf32>) -> tensor<8x4xf32>
+  return
+}
+
+// -----
+
+func.func @linear_bias_rank(%x: tensor<8x10xf32>, %w: tensor<10x4xf32>, %b: tensor<8x4xf32>) {
+  // expected-error@+1 {{expects a rank-1 bias, got rank 2}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x4xf32>, tensor<8x4xf32>) -> tensor<8x4xf32>
+  return
+}
+
+// -----
+
+func.func @linear_result_shape(%x: tensor<8x10xf32>, %w: tensor<10x4xf32>, %b: tensor<4xf32>) {
+  // expected-error@+1 {{result shape does not match input[..., M, K] x weight[K, N]}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x4xf32>, tensor<4xf32>) -> tensor<8x5xf32>
+  return
+}
+
+// -----
+
+func.func @linear_dtype_bias(%x: tensor<8x10xf32>, %w: tensor<10x4xf32>, %b: tensor<4xf64>) {
+  // expected-error@+1 {{element types of input, weight, bias and result must match}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x4xf32>, tensor<4xf64>) -> tensor<8x4xf32>
+  return
+}
+
+// -----
+
+func.func @linear_dtype_weight(%x: tensor<8x10xf32>, %w: tensor<10x4xf64>, %b: tensor<4xf32>) {
+  // expected-error@+1 {{element types of input, weight, bias and result must match}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x4xf64>, tensor<4xf32>) -> tensor<8x4xf32>
+  return
+}
+
+// -----
+
+func.func @linear_dtype_result(%x: tensor<8x10xf32>, %w: tensor<10x4xf32>, %b: tensor<4xf32>) {
+  // expected-error@+1 {{element types of input, weight, bias and result must match}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<10x4xf32>, tensor<4xf32>) -> tensor<8x4xf64>
+  return
+}
+
+// -----
+
+func.func @linear_weight_rank(%x: tensor<8x10xf32>, %w: tensor<2x10x4xf32>, %b: tensor<4xf32>) {
+  // expected-error@+1 {{expects input of rank >= 2 and weight of rank 2}}
+  %0 = forge.linear %x, %w, %b : (tensor<8x10xf32>, tensor<2x10x4xf32>, tensor<4xf32>) -> tensor<2x8x4xf32>
+  return
+}

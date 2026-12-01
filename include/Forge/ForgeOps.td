@@ -46,4 +46,18 @@ def Forge_ReluOp : Forge_Op<"relu", [Pure, SameOperandsAndResultType]> {
   let assemblyFormat = "$input attr-dict `:` type($result)";
 }
 
+def Forge_LinearOp : Forge_Op<"linear", [Pure]> {
+  let summary = "Fused matmul, bias add and optional relu";
+  let description = [{
+    `result = input x weight + bias`, followed by relu when the `relu` unit
+    attribute is present. `weight` is already laid out as [K, N], the way
+    `forge.matmul` takes its right-hand side, so a `forge.transpose` of a
+    PyTorch weight comes before it. `bias` is a vector of length N.
+  }];
+  let arguments = (ins AnyTensor:$input, AnyTensor:$weight, AnyTensor:$bias, UnitAttr:$relu);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$input `,` $weight `,` $bias attr-dict `:` functional-type(operands, results)";
+  let hasVerifier = 1;
+}
+
 #endif // FORGE_OPS

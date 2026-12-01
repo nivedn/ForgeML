@@ -60,9 +60,18 @@ func.func @returns_weight(%x: tensor<4xf32>) -> (tensor<4xf32>, tensor<4xf32>) {
   return %a, %w : tensor<4xf32>, tensor<4xf32>
 }
 
-// A1-LABEL: func.func @returns_weight
-// A1-SAME: forge.arena_size = 16 : i64
-// A64-LABEL: func.func @returns_weight
-// A64-SAME: forge.arena_size = 64 : i64    
+// -----
+
+// The fused op is a normal planned op: one 128-byte buffer instead of the three (matmul, add, relu) it replaces.
+// expected-remark@+1 {{arena 128 bytes (no reuse 128, lower bound 128)}}
+func.func @fused(%x: tensor<8x10xf32>, %w: tensor<10x4xf32>, %b: tensor<4xf32>) -> tensor<8x4xf32> {
+  %0 = forge.linear %x, %w, %b {relu} : (tensor<8x10xf32>, tensor<10x4xf32>, tensor<4xf32>) -> tensor<8x4xf32>
+  return %0 : tensor<8x4xf32>
+}
+
+// A1-LABEL: func.func @fused
+// A1-SAME: forge.arena_size = 128 : i64
+// A64-LABEL: func.func @fused
+// A64-SAME: forge.arena_size = 128 : i64
 
 // BADALIGN: alignment must be at least 1
