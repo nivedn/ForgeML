@@ -1,0 +1,44 @@
+"""Timing on the GPU, and the ceilings of the device measured rather than read off a datasheet."""
+
+import statistics
+import time
+from collections.abc import Callable
+
+import torch
+from kernels import synchronize
+
+
+def seconds(
+    fn: Callable[[], object], warmup: int = 5, reps: int = 15, inner: int = 5
+) -> float:
+    """Median seconds for one call. Each timed sample is `inner` calls between two syncs, divided
+    by `inner`, so the cost of the sync and of one launch does not dominate a small kernel. The
+    warm-up also pays for compilation and autotuning, which must not be timed."""
+    for _ in range(warmup):
+        fn()
+    synchronize()
+    samples = []
+    for _ in range(reps):
+        start = time.perf_counter()
+        for _ in range(inner):
+            fn()
+        synchronize()
+        samples.append((time.perf_counter() - start) / inner)
+    return statistics.median(samples)
+
+
+def measure_peaks(device: str, dtype: torch.dtype = torch.float32) -> dict[str, float]:
+    """The roofs of this device as this software stack reaches them:
+
+    bandwidth  a copy of 256 MiB (read it, write it): bytes moved / seconds
+    flops      a 4096 x 4096 x 4096 matmul by the vendor library (cuBLAS, Metal Performance Shaders)
+
+    Both are what is *achievable*, below the datasheet's peaks, and are the honest ceilings for a
+    comparison of kernels written in the same stack."""
+    nbytes = 256 * 2**20
+    src = torch.empty(nbytes // 4, device=device, dtype=torch.float32)
+    dst = torch.empty_like(src)
+    copy = seconds(lambda: dst.copy_(src))
+    a = torch.randn(4096, 4096, device=device, dtype=dtype)
+    matmul = seconds(lambda: a @ a, warmup=3, reps=7, inner=2)
+    return {"bandwidth": 2 * nbytes / copy, "flops": 2 * 4096**3 / matmul}

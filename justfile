@@ -70,6 +70,14 @@ bench: build
 memory: build
     cd python && uv run forge-memory
 
+# Triton kernels: tests (needs gpu/.venv, see gpu/README.md)
+gpu-test:
+    cd gpu && .venv/bin/python -m pytest -q
+
+# Triton kernels: eager PyTorch against the fused kernel on this GPU (try: just gpu-bench --quick)
+gpu-bench *args:
+    cd gpu && .venv/bin/python -m bench.run_linear {{args}}
+
 # everything
 check: build kvcache lint pytest lit planner npusim
 
