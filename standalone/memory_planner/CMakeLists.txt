@@ -40,4 +40,10 @@ add_test(NAME bench COMMAND bench)
 add_executable(tile_test tile_test.cpp)
 target_link_libraries(tile_test PRIVATE planner)
 add_test(NAME tile_test COMMAND tile_test)
+
+
+add_executable(tile_cover_test tile_cover_test.cpp)
+target_link_libraries(tile_cover_test PRIVATE planner)
+add_test(NAME tile_cover_test COMMAND tile_cover_test)
+
 endif()

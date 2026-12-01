@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace planner {
 
@@ -32,5 +33,14 @@ inline int64_t next_pow2(int64_t x) {
 // Returns false and sets `error` for bad inputs, or when even the smallest tile is over budget.
 bool choose_tile(int64_t M, int64_t N, int64_t K, int64_t elem_bytes, const TileConfig &config,
                  Tile &out, std::string &error);
+
+// One piece of an axis: positions [start, start + extent).
+struct Span {
+  int64_t start, extent;
+};
+
+// Cuts [0, dim) into pieces of `tile`; the last piece is shorter when `tile` does not divide
+// `dim`. Returns nothing for dim < 1 or tile < 1. This is the split a lowering loops over.
+std::vector<Span> split_axis(int64_t dim, int64_t tile);
 
 }  // namespace planner

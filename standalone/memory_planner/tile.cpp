@@ -60,4 +60,13 @@ bool choose_tile(int64_t M, int64_t N, int64_t K, int64_t elem, const TileConfig
   return true;
 }
 
+std::vector<Span> split_axis(int64_t dim, int64_t tile) {
+  std::vector<Span> spans;
+  if (dim < 1 || tile < 1)
+    return spans;
+  for (int64_t start = 0; start < dim; start += tile)
+    spans.push_back({start, std::min(tile, dim - start)});
+  return spans;
+}
+
 }  // namespace planner
