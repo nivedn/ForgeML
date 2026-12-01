@@ -38,6 +38,31 @@ int main() {
   // The worked examples from docs/tiling-design.md.
   CHECK(expect_tile(8, 32, 10, 4, {}, {8, 32, 16, 5120, 1024}));
   CHECK(expect_tile(1024, 1024, 1024, 4, {}, {64, 128, 32, 49152, 32768}));
+
+  // The limits of the simulated NPU of docs/npu-design.md (T67): 3 MiB of SRAM split into
+  // 1 MiB of staged slices and two 1 MiB accumulators (C is double buffered). The tiles below
+  // are the ones that note quotes; T70 must get the same ones from the pass.
+  {
+    TileConfig npu;
+    npu.budget = 1048576;
+    npu.acc_budget = 1048576;
+    npu.min_tile = 32;
+    CHECK(expect_tile(64, 64, 64, 4, npu, {64, 64, 64, 65536, 16384}));
+    CHECK(expect_tile(256, 256, 256, 4, npu, {256, 256, 256, 1048576, 262144}));
+    CHECK(expect_tile(512, 512, 512, 4, npu, {512, 512, 32, 262144, 1048576}));
+    CHECK(expect_tile(4096, 4096, 4096, 4, npu, {512, 512, 32, 262144, 1048576}));
+    CHECK(expect_tile(100, 10, 784, 4, npu, {128, 16, 32, 36864, 8192}));
+    CHECK(expect_tile(256, 1000, 512, 4, npu, {256, 1024, 32, 327680, 1048576}));
+    // Whatever the tile function picks, its staged slices and two accumulators fit in the SRAM.
+    std::mt19937_64 npu_rng(7);
+    for (int i = 0; i < 2000; ++i) {
+      int64_t M = 1 + npu_rng() % 5000, N = 1 + npu_rng() % 5000, K = 1 + npu_rng() % 5000;
+      Tile t;
+      std::string e;
+      CHECK(choose_tile(M, N, K, 4, npu, t, e));
+      CHECK(t.staged_bytes + 2 * t.acc_bytes <= 3 * 1024 * 1024);
+    }
+  }
   CHECK(expect_tile(1024, 1024, 1024, 2, {}, {128, 128, 32, 32768, 65536}));
   CHECK(expect_tile(1, 4096, 4096, 4, {}, {1, 128, 32, 33024, 512}));
   TileConfig ragged;

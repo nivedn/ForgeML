@@ -220,6 +220,9 @@ struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
                             llvm::cl::init(planner::TileConfig().acc_budget)};
   Option<int64_t> stages{*this, "stages", llvm::cl::desc("Input slices kept in flight"),
                          llvm::cl::init(planner::TileConfig().stages)};
+  Option<int64_t> minTile{*this, "min-tile",
+                          llvm::cl::desc("Smallest tile edge, a power of two"),
+                          llvm::cl::init(planner::TileConfig().min_tile)};
 
   StringRef getArgument() const final { return "forge-tile"; }
   StringRef getDescription() const final {
@@ -227,7 +230,9 @@ struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
   }
 
   // `lhs` is [..., M, K] and `rhs` is [K, N]; leading dimensions of lhs fold into M.
-  LogicalResult tileOp(Operation *op, Value lhs, Value rhs) {
+  // `accDivisor` shares the accumulator budget: an int8 matmul's i32 accumulator is turned into an
+  // f32 copy of the same size before it leaves, so two of them are alive (T81).
+  LogicalResult tileOp(Operation *op, Value lhs, Value rhs, int64_t accDivisor = 1) {
     auto in = cast<RankedTensorType>(lhs.getType());
     auto weight = cast<RankedTensorType>(rhs.getType());
     if (!in.hasStaticShape() || !weight.hasStaticShape() || !in.getElementType().isIntOrFloat())
@@ -239,8 +244,9 @@ struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
 
     planner::TileConfig config;
     config.budget = budget;
-    config.acc_budget = accBudget;
+    config.acc_budget = accBudget / accDivisor;
     config.stages = stages;
+    config.min_tile = minTile;
     planner::Tile tile;
     std::string error;
     if (!planner::choose_tile(M, weight.getDimSize(1), in.getShape().back(), elem, config, tile,
@@ -260,6 +266,8 @@ struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
         r = tileOp(op, linear.getInput(), linear.getWeight());
       else if (auto matmul = dyn_cast<MatmulOp>(op))
         r = tileOp(op, matmul.getLhs(), matmul.getRhs());
+      else if (auto q = dyn_cast<QMatmulOp>(op))
+        r = tileOp(op, q.getLhs(), q.getRhs(), /*accDivisor=*/2);
       return failed(r) ? WalkResult::interrupt() : WalkResult::advance();
     });
     if (result.wasInterrupted())
@@ -279,6 +287,9 @@ struct ForgePipelineOptions : PassPipelineOptions<ForgePipelineOptions> {
                             llvm::cl::init(planner::TileConfig().acc_budget)};
   Option<int64_t> stages{*this, "stages", llvm::cl::desc("Input slices kept in flight"),
                          llvm::cl::init(planner::TileConfig().stages)};
+  Option<int64_t> minTile{*this, "min-tile",
+                          llvm::cl::desc("Smallest tile edge, a power of two"),
+                          llvm::cl::init(planner::TileConfig().min_tile)};
 };
 
 // im2col -> fuse -> tile -> memory plan, on every function. Convolutions become matmuls first,
@@ -292,6 +303,7 @@ void buildForgePipeline(OpPassManager &pm, const ForgePipelineOptions &options) 
   tile->budget = options.budget;
   tile->accBudget = options.accBudget;
   tile->stages = options.stages;
+  tile->minTile = options.minTile;
   fn.addPass(std::move(tile));
   auto plan = std::make_unique<MemoryPlanPass>();
   plan->alignment = options.alignment;
