@@ -54,3 +54,13 @@ func.func @conv(%x: tensor<1x3x8x8xf32>, %w: tensor<4x3x3x3xf32>, %b: tensor<4xf
   %2 = forge.relu %1 : tensor<1x4x2x2xf32>
   return %0, %2 : tensor<1x4x8x8xf32>, tensor<1x4x2x2xf32>
 }
+
+// im2col lays every window out as a row; reshape keeps the elements and changes the shape.
+// CHECK-LABEL: func.func @im2col_and_reshape
+func.func @im2col_and_reshape(%x: tensor<1x3x8x8xf32>, %w: tensor<4x3x3x3xf32>) -> (tensor<64x27xf32>, tensor<4x27xf32>) {
+  // CHECK: forge.im2col %arg0 {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  // CHECK: forge.reshape %arg1 : (tensor<4x3x3x3xf32>) -> tensor<4x27xf32>
+  %1 = forge.reshape %w : (tensor<4x3x3x3xf32>) -> tensor<4x27xf32>
+  return %0, %1 : tensor<64x27xf32>, tensor<4x27xf32>
+}

@@ -115,5 +115,57 @@ LogicalResult Conv2DOp::verify() {
   return success();
 }
 
+LogicalResult ReshapeOp::verify() {
+  auto in = dyn_cast<RankedTensorType>(getInput().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!in || !out)
+    return emitOpError("expects ranked tensor types");
+  if (!in.hasStaticShape() || !out.hasStaticShape())
+    return emitOpError("expects static shapes");
+  if (in.getElementType() != out.getElementType())
+    return emitOpError("element types of operand and result must match");
+  if (in.getNumElements() != out.getNumElements())
+    return emitOpError("element counts differ: operand has ")
+           << in.getNumElements() << ", result has " << out.getNumElements();
+  return success();
+}
+
+LogicalResult Im2ColOp::verify() {
+  auto in = dyn_cast<RankedTensorType>(getInput().getType());
+  auto out = dyn_cast<RankedTensorType>(getResult().getType());
+  if (!in || !out)
+    return emitOpError("expects ranked tensor types");
+  if (!in.hasStaticShape() || !out.hasStaticShape())
+    return emitOpError("expects static shapes");
+  if (in.getRank() != 4 || out.getRank() != 2)
+    return emitOpError("expects a rank-4 input (NCHW) and a rank-2 result");
+  if (in.getElementType() != out.getElementType())
+    return emitOpError("element types of operand and result must match");
+
+  ArrayRef<int64_t> kernel = getKernel(), strides = getStrides(), padding = getPadding();
+  if (kernel.size() != 2 || strides.size() != 2 || padding.size() != 2)
+    return emitOpError("kernel, strides and padding must have two elements each");
+  if (kernel[0] < 1 || kernel[1] < 1)
+    return emitOpError("kernel must be at least 1");
+  if (strides[0] < 1 || strides[1] < 1)
+    return emitOpError("strides must be at least 1");
+  if (padding[0] < 0 || padding[1] < 0)
+    return emitOpError("padding must not be negative");
+
+  int64_t positions = in.getDimSize(0);
+  for (int axis = 0; axis < 2; ++axis) {
+    int64_t padded = in.getDimSize(2 + axis) + 2 * padding[axis];
+    if (padded < kernel[axis])
+      return emitOpError("the kernel does not fit the padded input: ")
+             << kernel[axis] << " > " << padded;
+    positions *= (padded - kernel[axis]) / strides[axis] + 1;
+  }
+  int64_t columns = in.getDimSize(1) * kernel[0] * kernel[1];
+  if (out.getDimSize(0) != positions || out.getDimSize(1) != columns)
+    return emitOpError("result shape does not match the windows of the input: expected ")
+           << positions << "x" << columns;
+  return success();
+}
+
 #define GET_OP_CLASSES
 #include "Forge/ForgeOps.cpp.inc"

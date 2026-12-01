@@ -2,7 +2,7 @@
 
 // The named pipeline gives exactly what the three passes give one after another.
 // RUN: forge-opt %S/Inputs/two_layer.mlir --forge-pipeline > %t.pipeline
-// RUN: forge-opt %S/Inputs/two_layer.mlir --forge-fuse --forge-tile --forge-memory-plan > %t.explicit
+// RUN: forge-opt %S/Inputs/two_layer.mlir --forge-im2col --forge-fuse --forge-tile --forge-memory-plan > %t.explicit
 // RUN: diff %t.pipeline %t.explicit
 
 // RUN: forge-opt %S/Inputs/two_layer.mlir --forge-pipeline=alignment=1 | FileCheck %s --check-prefix=LAYERS

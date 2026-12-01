@@ -125,6 +125,68 @@ struct FuseLinearRelu : OpRewritePattern<ReluOp> {
   }
 };
 
+// conv2d on one image -> im2col, a matmul with the flattened weight, the bias add, and a layout
+// change back to NCHW. The matmul and the add are what --forge-fuse turns into a forge.linear,
+// and the matmul is what --forge-tile tiles. A batch would need a permute of [N, P, O] to
+// [N, O, P], which the dialect does not have, so only N = 1 is rewritten.
+//
+//   cols  = im2col(x)               [P, C*KH*KW]     P = OH*OW
+//   wmat  = reshape(w)              [O, C*KH*KW]
+//   wt    = transpose(wmat)         [C*KH*KW, O]
+//   mm    = matmul(cols, wt)        [P, O]
+//   sum   = add(mm, bias)           [P, O]           (skipped without a bias)
+//   y     = reshape(transpose(sum)) [1, O, OH, OW]
+struct ConvToIm2col : OpRewritePattern<Conv2DOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(Conv2DOp conv, PatternRewriter &rewriter) const override {
+    auto in = cast<RankedTensorType>(conv.getInput().getType());
+    auto weight = cast<RankedTensorType>(conv.getWeight().getType());
+    auto out = cast<RankedTensorType>(conv.getResult().getType());
+    if (in.getDimSize(0) != 1)
+      return failure();
+
+    Type elem = in.getElementType();
+    int64_t channels = weight.getDimSize(0);
+    int64_t columns = weight.getDimSize(1) * weight.getDimSize(2) * weight.getDimSize(3);
+    int64_t positions = out.getDimSize(2) * out.getDimSize(3);
+    auto matrix = [&](int64_t rows, int64_t cols) {
+      return RankedTensorType::get({rows, cols}, elem);
+    };
+    Location loc = conv.getLoc();
+
+    Value cols = Im2ColOp::create(
+        rewriter, loc, matrix(positions, columns), conv.getInput(),
+        rewriter.getDenseI64ArrayAttr({weight.getDimSize(2), weight.getDimSize(3)}),
+        conv.getStridesAttr(), conv.getPaddingAttr());
+    Value flat = ReshapeOp::create(rewriter, loc, matrix(channels, columns), conv.getWeight());
+    Value wt = TransposeOp::create(rewriter, loc, matrix(columns, channels), flat);
+    Value result = MatmulOp::create(rewriter, loc, matrix(positions, channels), cols, wt);
+    if (Value bias = conv.getBias())
+      result = AddOp::create(rewriter, loc, matrix(positions, channels), result, bias);
+    result = TransposeOp::create(rewriter, loc, matrix(channels, positions), result);
+    rewriter.replaceOpWithNewOp<ReshapeOp>(conv, out, result);
+    return success();
+  }
+};
+
+// Rewrites each single-image convolution as im2col and a matmul.
+struct Im2ColPass : PassWrapper<Im2ColPass, OperationPass<func::FuncOp>> {
+  MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(Im2ColPass)
+
+  StringRef getArgument() const final { return "forge-im2col"; }
+  StringRef getDescription() const final {
+    return "Rewrite forge.conv2d as forge.im2col and a matmul";
+  }
+
+  void runOnOperation() override {
+    RewritePatternSet patterns(&getContext());
+    patterns.add<ConvToIm2col>(&getContext());
+    if (failed(applyPatternsGreedily(getOperation(), std::move(patterns))))
+      signalPassFailure();
+  }
+};
+
 // Fuses matmul + bias add (+ relu) into forge.linear.
 struct FusePass : PassWrapper<FusePass, OperationPass<func::FuncOp>> {
   MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(FusePass)
@@ -219,10 +281,12 @@ struct ForgePipelineOptions : PassPipelineOptions<ForgePipelineOptions> {
                          llvm::cl::init(planner::TileConfig().stages)};
 };
 
-// fuse -> tile -> memory plan, on every function. Fusion comes first so tiles and buffers are
-// chosen for the fused ops, and planning needs no tiles, so it goes last.
+// im2col -> fuse -> tile -> memory plan, on every function. Convolutions become matmuls first,
+// so fusion, tiling and planning all see them. Fusion comes before tiling so tiles and buffers
+// are chosen for the fused ops, and planning needs no tiles, so it goes last.
 void buildForgePipeline(OpPassManager &pm, const ForgePipelineOptions &options) {
   OpPassManager &fn = pm.nest<func::FuncOp>();
+  fn.addPass(std::make_unique<Im2ColPass>());
   fn.addPass(std::make_unique<FusePass>());
   auto tile = std::make_unique<TilePass>();
   tile->budget = options.budget;
@@ -238,10 +302,11 @@ void buildForgePipeline(OpPassManager &pm, const ForgePipelineOptions &options) 
 
 void registerForgePasses() {
   PassPipelineRegistration<ForgePipelineOptions>(
-      "forge-pipeline", "Fuse, choose tile sizes, then plan buffer memory", buildForgePipeline);
+      "forge-pipeline", "Rewrite convolutions, fuse, choose tile sizes, then plan buffer memory", buildForgePipeline);
   PassRegistration<PrintLivenessPass>();
   PassRegistration<MemoryPlanPass>();
   PassRegistration<FusePass>();
+  PassRegistration<Im2ColPass>();
   PassRegistration<TilePass>();
 }
 } // namespace forge

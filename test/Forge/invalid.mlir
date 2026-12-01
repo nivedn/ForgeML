@@ -246,3 +246,131 @@ func.func @conv_result_dtype(%x: tensor<1x3x8x8xf32>, %w: tensor<4x3x3x3xf32>) {
   %0 = forge.conv2d %x, %w {padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>, tensor<4x3x3x3xf32>) -> tensor<1x4x8x8xf64>
   return
 }
+
+// -----
+
+func.func @reshape_count(%x: tensor<4x3xf32>) {
+  // expected-error@+1 {{element counts differ: operand has 12, result has 13}}
+  %0 = forge.reshape %x : (tensor<4x3xf32>) -> tensor<13xf32>
+  return
+}
+
+// -----
+
+func.func @reshape_dtype(%x: tensor<4x3xf32>) {
+  // expected-error@+1 {{element types of operand and result must match}}
+  %0 = forge.reshape %x : (tensor<4x3xf32>) -> tensor<12xf64>
+  return
+}
+
+// -----
+
+func.func @reshape_dynamic(%x: tensor<?x3xf32>) {
+  // expected-error@+1 {{expects static shapes}}
+  %0 = forge.reshape %x : (tensor<?x3xf32>) -> tensor<?xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_shape(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{result shape does not match the windows of the input: expected 64x27}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x28xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_rows(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{expected 36x27}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 0, 0>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_stride_rounds_down(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{expected 9x27}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 0, 0>, strides = array<i64: 2, 2>} : (tensor<1x3x8x8xf32>) -> tensor<16x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_batch_rows(%x: tensor<2x3x8x8xf32>) {
+  // expected-error@+1 {{expected 128x27}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<2x3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_kernel_too_big(%x: tensor<1x3x2x2xf32>) {
+  // expected-error@+1 {{the kernel does not fit the padded input: 3 > 2}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 0, 0>, strides = array<i64: 1, 1>} : (tensor<1x3x2x2xf32>) -> tensor<1x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_rank(%x: tensor<3x8x8xf32>) {
+  // expected-error@+1 {{expects a rank-4 input (NCHW) and a rank-2 result}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_result_rank(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{expects a rank-4 input (NCHW) and a rank-2 result}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<1x64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_dtype(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{element types of operand and result must match}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf64>
+  return
+}
+
+// -----
+
+func.func @im2col_zero_kernel(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{kernel must be at least 1}}
+  %0 = forge.im2col %x {kernel = array<i64: 0, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_zero_stride(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{strides must be at least 1}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 0>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_negative_padding(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{padding must not be negative}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, -1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_three_numbers(%x: tensor<1x3x8x8xf32>) {
+  // expected-error@+1 {{kernel, strides and padding must have two elements each}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<1x3x8x8xf32>) -> tensor<64x27xf32>
+  return
+}
+
+// -----
+
+func.func @im2col_dynamic(%x: tensor<?x3x8x8xf32>) {
+  // expected-error@+1 {{expects static shapes}}
+  %0 = forge.im2col %x {kernel = array<i64: 3, 3>, padding = array<i64: 1, 1>, strides = array<i64: 1, 1>} : (tensor<?x3x8x8xf32>) -> tensor<?x27xf32>
+  return
+}

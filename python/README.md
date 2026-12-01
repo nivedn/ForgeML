@@ -191,3 +191,5 @@ uv run mypy src
 The code is in `src/forge_importer/importer.py`: a dispatch table maps each ATen op to a small `emit_*` function that appends IR lines and records the SSA name of its result. Adding an operator means adding one emitter and one table entry.
 
 Tests live in `tests/test_importer.py`: exact-text goldens for the canonical models, a structural validity check for everything else, and failure-path tests for each error above.
+
+`tests/test_numerics.py` checks numbers instead of text. `tests/forge_eval.py` is a small numpy interpreter for forge text; the tests import a model, run `build/bin/forge-opt` on the result (im2col, or the whole pipeline) and compare what the interpreter computes with what PyTorch computes. They are skipped until the compiler is built (`just build`), and `just check` builds first.

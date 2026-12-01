@@ -77,4 +77,32 @@ def Forge_Conv2DOp : Forge_Op<"conv2d", [Pure]> {
   let hasVerifier = 1;
 }
 
+def Forge_ReshapeOp : Forge_Op<"reshape", [Pure]> {
+  let summary = "Same elements, same row-major order, another shape";
+  let arguments = (ins AnyTensor:$input);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$input attr-dict `:` functional-type($input, $result)";
+  let hasVerifier = 1;
+}
+
+def Forge_Im2ColOp : Forge_Op<"im2col", [Pure]> {
+  let summary = "Lay out every sliding window of an NCHW tensor as one row";
+  let description = [{
+    For an input [N, C, H, W], a kernel [KH, KW], strides [sh, sw] and padding [ph, pw], the
+    result has one row per output position and one column per kernel element:
+
+    `result[(n*OH + oh)*OW + ow, (c*KH + kh)*KW + kw] = input[n, c, oh*sh + kh - ph, ow*sw + kw - pw]`
+
+    where positions outside the input read as zero, `OH = (H + 2*ph - KH) / sh + 1` and likewise
+    for `OW`. The result is [N*OH*OW, C*KH*KW]. Columns run over (c, kh, kw), the order in which
+    an OIHW weight flattens to [O, C*KH*KW]; that is what lets a matmul with the weight compute
+    the convolution.
+  }];
+  let arguments = (ins AnyTensor:$input, DenseI64ArrayAttr:$kernel,
+                       DenseI64ArrayAttr:$strides, DenseI64ArrayAttr:$padding);
+  let results = (outs AnyTensor:$result);
+  let assemblyFormat = "$input attr-dict `:` functional-type($input, $result)";
+  let hasVerifier = 1;
+}
+
 #endif // FORGE_OPS
