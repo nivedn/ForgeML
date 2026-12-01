@@ -11,8 +11,10 @@ dependencies = [
 ]
 
 [project.scripts]
+forge-run = "forge_importer.cli:main"
 forge-verify = "forge_importer.verify:main"
 forge-benchmark = "forge_importer.bench:main"
+forge-demo = "forge_importer.demo:main"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

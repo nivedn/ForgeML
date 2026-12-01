@@ -30,6 +30,10 @@ planner:
     cmake --build build/planner
     ctest --test-dir build/planner --output-on-failure
 
+# the whole pipeline on a small model, one stage at a time (try: just demo --model convnet)
+demo *args: build
+    cd python && uv run forge-demo {{args}}
+
 # correctness harness: compiled code vs PyTorch on every model, front end, configuration and input
 verify: build
     cd python && uv run forge-verify
