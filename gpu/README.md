@@ -1,0 +1,65 @@
+# gpu/: Triton kernels (M7)
+
+The kernels of ForgeML that run on a GPU, written in [Triton](https://github.com/triton-lang/triton)
+(T45 to T49). They live in their own folder with their own Python environment, not in `python/`:
+Triton and its Metal backend are heavy, and Metal's is an alpha.
+
+| file | what |
+|---|---|
+| `kernels/basics.py` | T45: vector add, softmax, tiled matmul |
+| `kernels/fused_linear.py` | T46: `relu(x @ w.T + b)` in one kernel, with autotune configs; `FusedLinear` for M8 |
+| `bench/` | T49: eager PyTorch against the fused kernel, a measured roofline, tables and charts |
+| `tests/` | against torch; `test_bench_model.py` needs no GPU |
+
+**Status: written, not yet run on a GPU.** The tests and the benchmark have not been run: the
+environment below was still building when this was written. Nothing here has a measured number yet.
+
+## Environment
+
+On an Apple Silicon Mac (Metal through [triton-msl](https://github.com/bledden/triton-msl), a
+third-party alpha) or on a machine with an NVIDIA GPU. The Mac recipe that was tried:
+
+```bash
+cd gpu
+uv venv --python 3.14 .venv
+uv pip install --python .venv/bin/python torch triton-msl numpy pytest
+# there is no official macOS wheel of Triton: build the revision triton-msl documents (an hour:
+# it downloads about 2 GB of LLVM, then compiles)
+uv pip install --python .venv/bin/python \
+  "triton @ git+https://github.com/triton-lang/triton.git@4da2e268dcccf090370e7bb7b59940e7567bf0ce"
+```
+
+On a CUDA machine, `pip install torch triton` is enough. The Metal compiler component of Xcode is
+not needed (`triton-msl` compiles shader source at run time; checked that Metal itself does).
+
+## Run
+
+```bash
+just gpu-test                       # the tests (those needing a GPU skip without one)
+just gpu-bench --quick              # eager against fused on five shapes: a minute
+just gpu-bench                      # the layers of a 7B-class model at five batch sizes
+just gpu-bench --profile            # also a CUDA profile (CUDA only)
+```
+
+The benchmark writes `docs/data/gpu-<device>.json` and `docs/img/gpu-roofline-<device>.svg`, and
+prints a markdown table. Its ceilings are measured on the device (a copy for bandwidth, the vendor
+matmul for compute), not taken from a datasheet. Its byte counts are a model (`bench/model.py`), and
+every claim in a write-up must say so.
+
+## On a rented GPU (T44, T48, T49)
+
+`remote/` has the two scripts of the workflow; neither has been run yet. Make the machine from a
+provider's PyTorch template, then:
+
+```bash
+export REMOTE=root@<host> PORT=<ssh port>        # from the provider's "connect" panel
+gpu/remote/sync.sh                               # copies gpu/ to ~/ForgeML/gpu there
+ssh -p $PORT $REMOTE 'bash ForgeML/gpu/remote/setup.sh'      # once: venv, CUDA torch, Triton
+ssh -p $PORT $REMOTE 'cd ForgeML/gpu && .venv/bin/python -m pytest -q'
+ssh -p $PORT $REMOTE 'cd ForgeML/gpu && .venv/bin/python -m bench.run_linear --profile'
+gpu/remote/sync.sh fetch                         # the data and charts come back to docs/
+```
+
+Stop or delete the machine when the session ends: it bills while it exists. Keep the account on
+prepaid credit, so the balance is the cap. Nothing in this repo holds a key or a password.
+
