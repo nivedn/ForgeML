@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForgeML Schedule</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f2f5f6; --surface:#ffffff; --surface-2:#f6f8f9; --border:#d8e0e4;
+  --text:#14202b; --dim:#566774; --accent:#0e7490; --accent-soft:#dff2f7;
+  --ok:#15803d; --ok-soft:#e2f4e7; --risk:#a85a07; --risk-soft:#fbead0;
+  --late:#b42318; --late-soft:#fce5e3; --stripe:#e4e9ec;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1220; --surface:#121b28; --surface-2:#0f1826; --border:#233245;
+    --text:#dbe6ef; --dim:#8397a8; --accent:#22d3ee; --accent-soft:#0b2b32;
+    --ok:#4ade80; --ok-soft:#0f2a1a; --risk:#fbbf24; --risk-soft:#2e230d;
+    --late:#f87171; --late-soft:#3a1414; --stripe:#1b2a3b;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--sans)}
+.page{max-width:1040px;margin:0 auto;padding:28px 16px 72px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.eyebrow{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+h1{font:600 28px var(--mono);margin:0}
+h2{font:600 15px var(--mono);margin:0 0 10px}
+.sub{color:var(--dim);margin:6px 0 0}
+.todaychip{font:500 13px var(--mono);border:1px solid var(--border);background:var(--surface);padding:6px 10px;border-radius:6px}
+.todaychip.sim{border-color:var(--risk);color:var(--risk)}
+section{margin-top:28px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.stat{background:var(--surface);padding:12px 14px}
+.k{font:500 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.v{font:600 20px var(--mono);margin-top:4px}
+.n{color:var(--dim);font-size:12px;margin-top:2px}
+.n.ok{color:var(--ok)} .n.tight{color:var(--risk)} .n.late{color:var(--late)}
+.progress{height:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:3px;overflow:hidden;margin-top:8px}
+.progress>i{display:block;height:100%;background:var(--accent)}
+
+.alert{border:1px solid var(--border);border-left:3px solid var(--ok);background:var(--surface);border-radius:6px;padding:10px 14px;margin-bottom:8px}
+.alert.tight{border-left-color:var(--risk)} .alert.late{border-left-color:var(--late)}
+.alert p{margin:0 0 4px} .alert p:last-child{margin:0}
+.alert .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{border:1px solid var(--border);background:var(--surface-2);border-radius:6px;padding:5px 10px;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#04222a}}
+.btn.ghost{background:transparent}
+.btn.small{padding:2px 8px;font-size:12px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.todayrow,.row{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--border)}
+.todayrow:first-child,.rows .row:first-child{border-top:0}
+.todayhead{padding:10px 14px;color:var(--dim);font-size:13px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.tid{font:500 12px var(--mono);color:var(--dim);margin-right:6px}
+.meta{color:var(--dim);font-size:12px}
+.tag{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--border);border-radius:4px;padding:0 5px;margin-left:6px;color:var(--dim)}
+.tag.risk{color:var(--risk);border-color:var(--risk)}
+.drift{font:500 12px var(--mono)} .drift.late{color:var(--late)} .drift.ok{color:var(--ok)}
+
+.pill{display:inline-block;font:500 11px var(--mono);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.done,.pill.done-late{background:var(--ok-soft);color:var(--ok)}
+.pill.done-late{background:var(--risk-soft);color:var(--risk)}
+.pill.tight{background:var(--risk-soft);color:var(--risk)}
+.pill.late{background:var(--late-soft);color:var(--late)}
+.pill.skipped{background:var(--surface-2);color:var(--dim);border:1px solid var(--border)}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+th{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--dim);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border)}
+td{padding:9px 12px;border-top:1px solid var(--border);vertical-align:top}
+tr:first-child td{border-top:0}
+td .exit{color:var(--dim);font-size:12px;margin-top:2px}
+td.mono{font-family:var(--mono);white-space:nowrap}
+input[type=date],input[type=number]{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font:13px var(--mono)}
+input[type=number]{width:62px}
+
+.tl{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:12px 14px}
+.tlinner{min-width:720px}
+.tlrow{display:grid;grid-template-columns:210px 1fr;align-items:center;height:30px}
+.tllabel{font:500 12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.tltrack{position:relative;height:100%}
+.tlaxis .tltrack{height:18px}
+.tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--border);font:10px var(--mono);color:var(--dim);padding-left:3px}
+.tlrow .tick{top:-1px;bottom:-1px}
+.hol{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px)}
+.todayline{position:absolute;top:-2px;bottom:-2px;border-left:2px solid var(--accent)}
+.bar{position:absolute;height:12px;top:9px;border-radius:3px}
+.bar.base{top:3px;height:4px;background:var(--border)}
+.bar.f-ok{background:var(--accent)} .bar.f-tight{background:var(--risk)} .bar.f-late{background:var(--late)}
+.bar.f-done,.bar.f-done-late{background:var(--ok)} .bar.f-skipped{background:var(--border)}
+.dl{position:absolute;top:5px;width:2px;height:20px;background:var(--text)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;font:500 13px var(--mono);color:var(--dim)}
+.tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+
+details{border:1px solid var(--border);background:var(--surface);border-radius:8px;margin-bottom:8px}
+summary{cursor:pointer;display:grid;grid-template-columns:36px 1fr auto auto;gap:10px;align-items:center;padding:10px 14px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .mid{font:600 12px var(--mono);color:var(--accent)}
+summary .mname{font-weight:500}
+summary .mmeta{color:var(--dim);font:12px var(--mono)}
+.exit{padding:0 14px 8px;color:var(--dim);font-size:12px}
+.rows .row{grid-template-columns:24px 1fr auto;border-top:1px solid var(--border)}
+.rows .row.dim{opacity:.6}
+.ctrl{display:flex;align-items:center;gap:6px;font:12px var(--mono);color:var(--dim)}
+
+.day{display:grid;grid-template-columns:96px 1fr 56px;gap:10px;padding:8px 14px;border-top:1px solid var(--border);align-items:start}
+.day:first-child{border-top:0}
+.day.is-today{background:var(--accent-soft)}
+.day .dw{font:600 12px var(--mono)} .day .dd{color:var(--dim);font:12px var(--mono)}
+.day .items{display:flex;flex-direction:column;gap:3px;min-width:0}
+.item{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item.done{text-decoration:line-through;opacity:.6}
+.day .hrs{font:12px var(--mono);text-align:right;color:var(--dim)}
+.flag{align-self:flex-start;font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.05em;border-radius:4px;padding:1px 6px;margin-right:6px;background:var(--text);color:var(--bg);display:inline-block;margin-bottom:2px}
+.flag.late{background:var(--late);color:#fff}
+.offday{padding:6px 14px;border-top:1px solid var(--border);color:var(--dim);font:12px var(--mono);background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px)}
+.week summary{grid-template-columns:1fr auto}
+
+.settings{display:grid;gap:18px}
+.field{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.field label{min-width:150px;color:var(--dim)}
+.holrow{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.muted{color:var(--dim);font-size:12px}
+@media (max-width:640px){
+  .day{grid-template-columns:78px 1fr 44px}
+  summary{grid-template-columns:30px 1fr auto}
+  summary .mmeta{display:none}
+  .row{grid-template-columns:24px 1fr}
+  .row .ctrl{grid-column:2}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <p class="eyebrow">ForgeML &middot; hard-line plan</p>
+      <h1>Schedule</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="todaychip" id="todaychip"></div>
+  </header>
+  <section id="summary" aria-label="Summary"></section>
+  <section id="alerts" aria-live="polite"></section>
+  <section id="today"></section>
+  <section id="timeline"></section>
+  <section id="milestones"></section>
+  <section>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="view"></div>
+  </section>
+  <noscript>This page needs JavaScript to schedule tasks.</noscript>
+</div>
+
+<script>
+'use strict';
+const EPS = 1e-9;
+const PLAN_START = '2026-10-12';
+const BASE_CFG = { hours: 5, weekends: true, holidays: [{ start: '2026-10-20', end: '2026-10-25' }] };
+const STORE_KEY = 'forgeml-schedule-v1';
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const MILESTONES = [
+  { id: 'M1', name: 'Importer v1 closed', deadline: '2026-10-14', exit: 'pytest, ruff and mypy are green; first commit is pushed to GitHub.' },
+  { id: 'M2', name: 'C++ toolchain + Forge dialect', deadline: '2026-10-28', exit: 'forge-opt parses and verifies importer output; lit tests are green.' },
+  { id: 'M3', name: 'Liveness + memory planning', deadline: '2026-11-07', exit: 'Standalone planner benchmarked; liveness and memory-plan passes run inside forge-opt.' },
+  { id: 'M4', name: 'Fusion + tiling + pipeline', deadline: '2026-11-14', exit: 'import -> fusion -> liveness -> memory plan -> tiling runs end to end in forge-opt.' },
+  { id: 'M5', name: 'Lowering + numerical correctness (v0.1)', deadline: '2026-11-23', exit: 'ForgeML output matches PyTorch eager on CPU; one-command demo and benchmark write-up.' },
+  { id: 'M6', name: 'KV-cache manager', deadline: '2026-11-30', exit: 'PagedAttention-style allocator benchmarked against naive contiguous allocation.' },
+  { id: 'M7', name: 'Triton kernels + GPU validation', deadline: '2026-12-09', exit: 'Fused kernel validated on Metal and CUDA; perf table with roofline analysis.' },
+  { id: 'M8', name: 'vLLM integration + serving benchmark', deadline: '2026-12-18', exit: 'ForgeML op running inside vLLM; baseline vs ForgeML serving numbers.' },
+  { id: 'M9', name: 'Portfolio + interview readiness', deadline: '2026-12-26', exit: 'Docs state implemented vs planned honestly; demo, case study, resume, mock interviews done.' }
+];
+
+const TASKS = [
+  { id: 'T01', m: 'M1', est: 3, title: 'Multi-output: iterate the full output tuple, comma-join return values, build the result type list' },
+  { id: 'T02', m: 'M1', est: 2.5, title: 'Reject non-tensor outputs (None, scalars) with UnsupportedOpError; narrow node.args with isinstance so mypy is clean' },
+  { id: 'T03', m: 'M1', est: 1, title: 'Clean-up: drop dead ctx.value_names["transpose"] write and commented code; fix run_importer len(output) bug; ruff clean' },
+  { id: 'T04', m: 'M1', est: 2, title: 'Update tests: multi-output goldens, same value returned twice, None output; full suite green' },
+  { id: 'T05', m: 'M1', est: 0.5, title: 'First commit and push to GitHub (gh auth); verify .gitignore' },
+  { id: 'T06', m: 'M1', est: 1, title: 'Importer README: supported subset, op table, how to run, known limits' },
+
+  { id: 'T07', m: 'M2', est: 3, risk: true, title: 'Install and verify toolchain: cmake, ninja, ccache, llvm; find_package(MLIR) works; mlir-tblgen and mlir-opt run' },
+  { id: 'T08', m: 'M2', est: 6, title: 'Study MLIR Toy tutorial ch.1-3 (dialects, ODS/TableGen, ops); write notes in your own words' },
+  { id: 'T09', m: 'M2', est: 5, risk: true, title: 'CMake scaffold (include/lib/tools): empty Forge dialect builds; forge-opt links and runs' },
+  { id: 'T10', m: 'M2', est: 6, title: 'ForgeDialect.td + ForgeOps.td: const, transpose, matmul, add, relu with assembly formats' },
+  { id: 'T11', m: 'M2', est: 4, title: 'Round trip: importer output parses in forge-opt and reprints identically' },
+  { id: 'T12', m: 'M2', est: 6, title: 'Verifiers: matmul inner dims and result shape, transpose shape, add broadcast, dtype equality' },
+  { id: 'T13', m: 'M2', est: 5, title: 'lit/FileCheck tests: positive cases and negative verifier cases' },
+  { id: 'T14', m: 'M2', est: 2, stretch: true, title: 'Task runner (justfile): build + pytest + lit in one command' },
+
+  { id: 'T15', m: 'M3', est: 3, title: 'Design note: liveness on a toy graph IR; allocator choice (greedy-by-size vs linear scan); invariants' },
+  { id: 'T16', m: 'M3', est: 4, title: 'standalone/memory_planner: graph structs and toy-graph loader (C++)' },
+  { id: 'T17', m: 'M3', est: 4, title: 'Liveness analysis (definition to last use) with unit tests' },
+  { id: 'T18', m: 'M3', est: 6, title: 'Static allocator with buffer reuse (offset assignment)' },
+  { id: 'T19', m: 'M3', est: 4, title: 'Peak-memory calculator and no-overlap invariant checks' },
+  { id: 'T20', m: 'M3', est: 5, title: 'Benchmarks vs no-reuse baseline on 3 graphs; charts and write-up' },
+  { id: 'T21', m: 'M3', est: 6, title: 'Port liveness to an MLIR analysis over forge ops' },
+  { id: 'T22', m: 'M3', est: 8, title: 'Memory-planning pass: annotate buffer offsets and sizes, report peak (--forge-memory-plan)' },
+  { id: 'T23', m: 'M3', est: 4, title: 'lit tests for liveness and memory plan on importer output' },
+
+  { id: 'T24', m: 'M4', est: 4, title: 'Study MLIR pass infrastructure and RewritePatternSet / greedy driver; notes' },
+  { id: 'T25', m: 'M4', est: 3, title: 'Add fused linear op (optionally with relu) and verifier' },
+  { id: 'T26', m: 'M4', est: 8, title: 'Fusion pass: matmul+add(+relu) pattern with legality and cost check (no fuse if the intermediate has other users)' },
+  { id: 'T27', m: 'M4', est: 4, title: 'Fusion lit tests: positive and negative cases' },
+  { id: 'T28', m: 'M4', est: 10, risk: true, title: 'Tiling pass: tile sizes from a memory budget, emitted as attributes (memory-aware)' },
+  { id: 'T29', m: 'M4', est: 4, title: 'Tiling tests and invariants (tiles cover the iteration space exactly)' },
+  { id: 'T30', m: 'M4', est: 3, title: 'Pass pipeline: import -> fusion -> liveness -> memory plan -> tiling in forge-opt; docs' },
+
+  { id: 'T31', m: 'M5', est: 6, title: 'Importer phase 2: real weights in IR (transposed data); handle large tensors' },
+  { id: 'T32', m: 'M5', est: 10, risk: true, title: 'Lowering: forge -> linalg/tensor/arith via conversion patterns' },
+  { id: 'T33', m: 'M5', est: 10, risk: true, title: 'Bufferize and lower to LLVM; execute on CPU (mlir-runner or ExecutionEngine)' },
+  { id: 'T34', m: 'M5', est: 6, title: 'Correctness harness: ForgeML output vs PyTorch eager within tolerance (toy and 2-layer MLP)' },
+  { id: 'T35', m: 'M5', est: 5, title: 'One-command demo (import, passes, lower, run, compare) and README with diagrams' },
+  { id: 'T36', m: 'M5', est: 5, title: 'Benchmark write-up: peak memory with and without planning; fusion and tiling effects' },
+
+  { id: 'T37', m: 'M6', est: 6, title: 'Study the PagedAttention paper and the vLLM block manager; notes' },
+  { id: 'T38', m: 'M6', est: 3, title: 'Design: block table, free list, eviction/reuse, fragmentation metrics, simulator spec' },
+  { id: 'T39', m: 'M6', est: 8, title: 'Block allocator core (standalone/kv_cache) with tests' },
+  { id: 'T40', m: 'M6', est: 6, title: 'Eviction/reuse and fragmentation handling' },
+  { id: 'T41', m: 'M6', est: 5, title: 'Variable-length workload simulator' },
+  { id: 'T42', m: 'M6', est: 5, title: 'Benchmark vs naive contiguous allocation; charts' },
+  { id: 'T43', m: 'M6', est: 3, stretch: true, title: 'Write-up of results and limits' },
+
+  { id: 'T44', m: 'M7', est: 4, risk: true, title: 'Cloud GPU setup: provider, uv env with CUDA torch, ssh workflow, spend cap' },
+  { id: 'T45', m: 'M7', est: 8, title: 'Triton fundamentals: vector-add, matmul, fused softmax (local Metal via triton-msl)' },
+  { id: 'T46', m: 'M7', est: 8, title: 'Fused linear+bias+ReLU Triton kernel with autotune configs' },
+  { id: 'T47', m: 'M7', est: 12, stretch: true, risk: true, title: 'Emit Triton kernel source from tiled forge IR (codegen)' },
+  { id: 'T48', m: 'M7', est: 5, title: 'Correctness validation vs PyTorch on Metal (local) and CUDA (cloud)' },
+  { id: 'T49', m: 'M7', est: 8, title: 'Profiling and roofline analysis; before/after performance table' },
+
+  { id: 'T50', m: 'M8', est: 10, title: 'Study vLLM: engine, worker, model runner, scheduler, continuous batching, KV-cache manager; notes' },
+  { id: 'T51', m: 'M8', est: 6, title: 'Baseline: serve a small model on the cloud GPU; latency/throughput benchmark script' },
+  { id: 'T52', m: 'M8', est: 12, risk: true, title: 'CustomOp: plug the fused linear+ReLU op into a vLLM model' },
+  { id: 'T53', m: 'M8', est: 5, title: 'Output parity checks vs baseline' },
+  { id: 'T54', m: 'M8', est: 8, title: 'Serving benchmark: baseline vs ForgeML op; charts' },
+  { id: 'T55', m: 'M8', est: 4, stretch: true, title: 'Write-up with honest limitations' },
+
+  { id: 'T56', m: 'M9', est: 5, title: 'Update architecture doc and READMEs: implemented vs planned, honest scope' },
+  { id: 'T57', m: 'M9', est: 6, title: 'Portfolio case study page with diagrams' },
+  { id: 'T58', m: 'M9', est: 5, stretch: true, title: 'Demo video' },
+  { id: 'T59', m: 'M9', est: 8, stretch: true, title: 'Two blog posts (compiler pipeline; memory planning and KV cache)' },
+  { id: 'T60', m: 'M9', est: 3, title: 'Resume bullets and LinkedIn update' },
+  { id: 'T61', m: 'M9', est: 6, title: 'Mock interviews x3: importer, passes, GPU/vLLM' },
+  { id: 'T62', m: 'M9', est: 5, stretch: true, title: 'GitHub Actions CI: pytest, ruff, mypy, cmake build' }
+];
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2, '0');
+function parseDay(s) { const p = s.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])); }
+function fmtIso(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+function addDays(s, n) { const d = parseDay(s); d.setUTCDate(d.getUTCDate() + n); return fmtIso(d); }
+function diffDays(a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); }
+function dow(s) { return parseDay(s).getUTCDay(); }
+function realToday() { const n = new Date(); return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()); }
+function maxDay(a, b) { return a > b ? a : b; }
+function minDay(a, b) { return a < b ? a : b; }
+function weekStart(s) { return addDays(s, -((dow(s) + 6) % 7)); }
+
+/* ---------- calendar ---------- */
+function isHoliday(s, cfg) { return cfg.holidays.some(h => h.start && h.end && s >= h.start && s <= h.end); }
+function isWorking(s, cfg) {
+  if (isHoliday(s, cfg)) return false;
+  const w = dow(s);
+  return cfg.weekends || (w !== 0 && w !== 6);
+}
+function nextWorking(s, cfg) {
+  let d = s, g = 0;
+  do { d = addDays(d, 1); if (++g > 3660) break; } while (!isWorking(d, cfg));
+  return d;
+}
+
+/* ---------- scheduler ---------- */
+// items: [{id, rem}] in priority order. Fills working days sequentially.
+function schedule(items, cfg, from, used) {
+  const out = {};
+  let cursor = from, g = 0;
+  while (!isWorking(cursor, cfg) && g++ < 3660) cursor = addDays(cursor, 1);
+  let cap = Math.max(0, cfg.hours - (cursor === from ? used : 0));
+  for (const it of items) {
+    let rem = it.rem;
+    const segs = [];
+    while (rem > EPS) {
+      if (cap <= EPS) { cursor = nextWorking(cursor, cfg); cap = cfg.hours; }
+      const take = Math.min(rem, cap);
+      segs.push({ date: cursor, hours: take });
+      rem -= take; cap -= take;
+    }
+    out[it.id] = { segs, start: segs[0].date, end: segs[segs.length - 1].date };
+  }
+  return out;
+}
+function capacity(from, to, cfg, used) {
+  let hours = 0, days = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (isWorking(d, cfg)) { hours += Math.max(0, cfg.hours - (d === from ? used : 0)); days++; }
+  }
+  return { hours, days };
+}
+
+let BASELINE = null;
+function getBaseline() {
+  if (!BASELINE) BASELINE = schedule(TASKS.map(t => ({ id: t.id, rem: t.est })), BASE_CFG, PLAN_START, 0);
+  return BASELINE;
+}
+
+function defaultState() {
+  return { v: 1, planStart: PLAN_START, hours: 5, weekends: true, holidays: [{ start: '2026-10-20', end: '2026-10-25' }],
+    deadlines: {}, est: {}, done: {}, completedOn: {}, deferred: {}, log: {}, sim: null };
+}
+
+function buildModel(state, today, ov) {
+  ov = ov || {};
+  const cfg = { hours: ov.hours != null ? ov.hours : state.hours, weekends: state.weekends, holidays: state.holidays };
+  const deferred = ov.deferred || state.deferred;
+  const base = getBaseline();
+  const from = maxDay(today, PLAN_START);
+  const used = from === today ? (state.log[today] || 0) : 0;
+
+  const tasks = TASKS.map(t => {
+    const est = Math.max(0.5, state.est[t.id] != null ? state.est[t.id] : t.est);
+    const done = Math.min(est, state.done[t.id] || 0);
+    return Object.assign({}, t, {
+      est, done, rem: Math.max(0, est - done), isDone: est - done <= EPS,
+      deferred: !!deferred[t.id], completedOn: state.completedOn[t.id] || null,
+      baseStart: base[t.id].start, baseEnd: base[t.id].end, start: null, end: null, segs: []
+    });
+  });
+  const active = tasks.filter(t => !t.deferred && !t.isDone);
+  const sched = schedule(active.map(t => ({ id: t.id, rem: t.rem })), cfg, from, used);
+  const dayMap = {};
+  active.forEach(t => {
+    const s = sched[t.id];
+    t.start = s.start; t.end = s.end; t.segs = s.segs;
+    s.segs.forEach(sg => { (dayMap[sg.date] = dayMap[sg.date] || []).push({ id: t.id, hours: sg.hours }); });
+  });
+
+  let cum = 0;
+  const milestones = MILESTONES.map(m => {
+    const mt = tasks.filter(t => t.m === m.id);
+    const live = mt.filter(t => !t.deferred);
+    const undone = live.filter(t => !t.isDone);
+    const remaining = undone.reduce((a, t) => a + t.rem, 0);
+    const total = live.reduce((a, t) => a + t.est, 0);
+    const doneH = live.reduce((a, t) => a + t.done, 0);
+    cum += remaining;
+    const deadline = state.deadlines[m.id] || m.deadline;
+    const skipped = live.length === 0;
+    const allDone = !skipped && undone.length === 0;
+    let forecast = null;
+    if (undone.length) forecast = undone.reduce((a, t) => maxDay(a, t.end), '0000-00-00');
+    else if (allDone) {
+      const c = live.map(t => t.completedOn).filter(Boolean);
+      forecast = c.length ? c.reduce(maxDay, '0000-00-00') : null;
+    }
+    let status, slack = null;
+    if (skipped) status = 'skipped';
+    else {
+      slack = forecast ? diffDays(forecast, deadline) : null;
+      if (allDone) status = (forecast && forecast > deadline) ? 'done-late' : 'done';
+      else status = slack < 0 ? 'late' : slack === 0 ? 'tight' : 'ok';
+    }
+    let need = null, shortBy = 0;
+    if (!skipped && !allDone) {
+      const cap = capacity(from, deadline, cfg, used);
+      shortBy = cum - cap.hours;
+      if (shortBy > EPS) need = cap.days > 0 ? cfg.hours + shortBy / cap.days : Infinity;
+    }
+    const barStart = undone.length ? undone.reduce((a, t) => minDay(a, t.start), '9999-99-99') : mt[0].baseStart;
+    return { id: m.id, name: m.name, exit: m.exit, defaultDeadline: m.deadline, deadline, status, slack, forecast,
+      remaining, total, doneH, cum, need, shortBy, barStart,
+      baseStart: mt.reduce((a, t) => minDay(a, t.baseStart), '9999-99-99'),
+      baseEnd: mt.reduce((a, t) => maxDay(a, t.baseEnd), '0000-00-00') };
+  });
+
+  const live = tasks.filter(t => !t.deferred);
+  const forecasts = milestones.map(m => m.forecast).filter(Boolean);
+  return {
+    today, from, used, cfg, tasks, dayMap, milestones,
+    totalH: live.reduce((a, t) => a + t.est, 0),
+    doneH: live.reduce((a, t) => a + t.done, 0),
+    remH: active.reduce((a, t) => a + t.rem, 0),
+    finalForecast: forecasts.length ? forecasts.reduce(maxDay, '0000-00-00') : null,
+    finalDeadline: milestones[milestones.length - 1].deadline,
+    overdue: tasks.filter(t => !t.deferred && !t.isDone && t.baseEnd < today).length
+  };
+}
+
+// Deadlines already in the past cannot be recovered by working faster, so they are ignored here.
+function minHoursForDeadlines(state, today) {
+  const ok = h => buildModel(state, today, { hours: h }).milestones.every(m => m.status !== 'late' || m.deadline < today);
+  if (ok(state.hours)) return state.hours;
+  if (!ok(16)) return null;
+  let lo = state.hours, hi = 16;
+  while (hi - lo > 0.25) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+  return Math.ceil(hi * 4) / 4;
+}
+
+/*__UI__*/
+const root = document.querySelector('.page');
+const ui = { tab: 'days', ms: {}, wk: {} };
+let state = loadState();
+let shownToday = null;
+
+// Progress carries over between plan versions; deadline overrides do not, because they were made against another start date.
+function fromStored(p) {
+  const s = sanitize(Object.assign(defaultState(), p));
+  if (p.planStart !== PLAN_START) s.deadlines = {};
+  s.planStart = PLAN_START;
+  return s;
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return fromStored(JSON.parse(raw));
+  } catch (e) { /* storage unavailable */ }
+  return defaultState();
+}
+function sanitize(s) {
+  const d = defaultState();
+  ['deadlines', 'est', 'done', 'completedOn', 'deferred', 'log'].forEach(k => { if (!s[k] || typeof s[k] !== 'object') s[k] = d[k]; });
+  if (!Array.isArray(s.holidays)) s.holidays = d.holidays;
+  if (!(s.hours >= 0.5 && s.hours <= 16)) s.hours = d.hours;
+  s.weekends = !!s.weekends;
+  if (s.sim && !/^\d{4}-\d{2}-\d{2}$/.test(s.sim)) s.sim = null;
+  return s;
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+function getToday() { return state.sim || realToday(); }
+
+/* ---------- helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => String(+(+n).toFixed(2));
+const fh = n => num(n) + ' h';
+const nice = s => WD[dow(s)] + ' ' + parseDay(s).getUTCDate() + ' ' + MO[parseDay(s).getUTCMonth()];
+const short = s => parseDay(s).getUTCDate() + ' ' + MO[parseDay(s).getUTCMonth()];
+const STATUS_LABEL = { ok: 'On track', tight: 'Tight', late: 'Late', done: 'Done', 'done-late': 'Done late', skipped: 'Deferred' };
+const pill = st => `<span class="pill ${st}">${STATUS_LABEL[st]}</span>`;
+const taskTitle = id => (TASKS.find(t => t.id === id) || {}).title || id;
+function slackText(m) {
+  if (m.slack == null) return '-';
+  if (m.slack > 0) return `${m.slack} d spare`;
+  if (m.slack === 0) return 'on deadline day';
+  return `${-m.slack} d late`;
+}
+
+/* ---------- actions ---------- */
+function setDone(id, hours) {
+  const est = Math.max(0.5, state.est[id] != null ? state.est[id] : TASKS.find(t => t.id === id).est);
+  hours = Math.max(0, Math.min(est, hours));
+  const prev = state.done[id] || 0;
+  const delta = hours - prev;
+  if (Math.abs(delta) < EPS) return;
+  state.done[id] = hours;
+  const today = getToday();
+  state.log[today] = Math.max(0, (state.log[today] || 0) + delta);
+  if (est - hours <= EPS) state.completedOn[id] = today; else delete state.completedOn[id];
+  commit();
+}
+function setEst(id, v) {
+  v = Math.max(0.5, Math.round(v * 2) / 2);
+  if (!isFinite(v)) return;
+  state.est[id] = v;
+  if ((state.done[id] || 0) > v) state.done[id] = v;
+  const done = state.done[id] || 0;
+  if (done > 0 && v - done <= EPS) state.completedOn[id] = state.completedOn[id] || getToday();
+  else delete state.completedOn[id];
+  commit();
+}
+function commit() { save(); render(); }
+function curModel() { return buildModel(state, getToday()); }
+
+function onClick(e) {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.tagName === 'INPUT') return;
+  const act = el.dataset.act, id = el.dataset.id;
+  const M = curModel();
+  const t = id ? M.tasks.find(x => x.id === id) : null;
+  switch (act) {
+    case 'bump': if (t) setDone(id, t.done + parseFloat(el.dataset.d)); break;
+    case 'defer': state.deferred[id] = !state.deferred[id]; if (!state.deferred[id]) delete state.deferred[id]; commit(); break;
+    case 'tab': ui.tab = el.dataset.tab; render(); break;
+    case 'fix-hours': state.hours = parseFloat(el.dataset.h); commit(); break;
+    case 'fix-defer': el.dataset.ids.split(',').forEach(x => { state.deferred[x] = true; }); commit(); break;
+    case 'undefer-all': state.deferred = {}; commit(); break;
+    case 'rebaseline': {
+      const n = parseInt(el.dataset.days, 10);
+      M.milestones.forEach(m => { if (!['done', 'done-late', 'skipped'].includes(m.status)) state.deadlines[m.id] = addDays(m.deadline, n); });
+      commit(); break;
+    }
+    case 'hol-add': state.holidays.push({ start: getToday(), end: getToday() }); commit(); break;
+    case 'hol-del': state.holidays.splice(parseInt(el.dataset.i, 10), 1); commit(); break;
+    case 'sim-clear': state.sim = null; commit(); break;
+    case 'reset-deadlines': state.deadlines = {}; commit(); break;
+    case 'reset-all': if (confirm('Clear all progress, overrides and settings?')) { state = defaultState(); commit(); } break;
+    case 'export': exportState(); break;
+  }
+}
+function onChange(e) {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  switch (act) {
+    case 'toggle': {
+      const M = curModel(); const t = M.tasks.find(x => x.id === id);
+      setDone(id, el.checked ? t.est : 0); break;
+    }
+    case 'est': setEst(id, parseFloat(el.value)); break;
+    case 'deadline': if (el.value) state.deadlines[el.dataset.m] = el.value; else delete state.deadlines[el.dataset.m]; commit(); break;
+    case 'hours': { const v = parseFloat(el.value); if (v >= 0.5 && v <= 16) { state.hours = v; commit(); } else render(); break; }
+    case 'weekends': state.weekends = el.checked; commit(); break;
+    case 'hol': { const h = state.holidays[parseInt(el.dataset.i, 10)]; h[el.dataset.k] = el.value; if (h.end < h.start) h.end = h.start; commit(); break; }
+    case 'sim': state.sim = el.value || null; commit(); break;
+    case 'import': importState(el.files && el.files[0]); break;
+  }
+}
+function exportState() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'forgeml-schedule-state.json';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function importState(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { try { state = fromStored(JSON.parse(r.result)); commit(); } catch (err) { alert('That file is not a valid schedule export.'); } };
+  r.readAsText(file);
+}
+root.addEventListener('click', onClick);
+root.addEventListener('change', onChange);
+root.addEventListener('toggle', e => {
+  const d = e.target; if (!d.dataset || !d.dataset.kind) return;
+  (d.dataset.kind === 'ms' ? ui.ms : ui.wk)[d.dataset.key] = d.open;
+}, true);
+
+/* ---------- render ---------- */
+function renderSummary(M) {
+  const pct = M.totalH ? Math.round(M.doneH / M.totalH * 100) : 0;
+  const fin = M.finalForecast;
+  const slack = fin ? diffDays(fin, M.finalDeadline) : null;
+  const cls = slack == null ? '' : slack > 0 ? 'ok' : slack === 0 ? 'tight' : 'late';
+  const txt = slack == null ? '' : slack > 0 ? `${slack} d spare` : slack === 0 ? 'on deadline day' : `${-slack} d late`;
+  const wk = M.cfg.weekends ? '7 days/week' : 'weekdays only';
+  return `<div class="stats">
+    <div class="stat"><div class="k">Progress</div><div class="v">${pct}%</div><div class="n">${fh(M.doneH)} of ${fh(M.totalH)}</div><div class="progress"><i style="width:${pct}%"></i></div></div>
+    <div class="stat"><div class="k">Forecast finish</div><div class="v">${fin ? short(fin) : '-'}</div><div class="n ${cls}">${txt}</div></div>
+    <div class="stat"><div class="k">Project deadline</div><div class="v">${short(M.finalDeadline)}</div><div class="n">${num(M.cfg.hours)} h/day, ${wk}</div></div>
+    <div class="stat"><div class="k">Remaining</div><div class="v">${fh(M.remH)}</div><div class="n">${M.overdue} task${M.overdue === 1 ? '' : 's'} past original date</div></div>
+  </div>`;
+}
+
+function renderAlerts(M) {
+  const open = M.milestones.filter(m => m.status === 'late' || m.status === 'tight');
+  if (!open.length) {
+    return `<div class="alert"><p><b>On track.</b> Every open milestone is forecast to finish before its deadline.</p></div>`;
+  }
+  const first = open[0], rest = open.slice(1);
+  let msg = `<b>${first.id} ${esc(first.name)}</b> is forecast to finish ${short(first.forecast)}: ${slackText(first)} against the ${short(first.deadline)} deadline.`;
+  if (first.deadline < M.today) msg += ' That deadline has already passed.';
+  else if (first.need != null) msg += ` Short by ${fh(first.shortBy)}; needs ${first.need === Infinity ? 'more days' : num(first.need) + ' h/day'}.`;
+  let html = `<div class="alert ${first.status}"><p>${msg}</p></div>`;
+  if (rest.length) {
+    const days = rest.map(m => -m.slack).filter(d => d > 0);
+    html += `<div class="alert ${rest.some(m => m.status === 'late') ? 'late' : 'tight'}"><p><b>${rest.map(m => m.id).join(', ')}</b> slip as a result${days.length ? ` (${Math.min(...days)}-${Math.max(...days)} d late)` : ''}.</p></div>`;
+  }
+  const late = open.filter(m => m.status === 'late');
+  if (late.length) {
+    const lastLate = M.milestones.indexOf(late[late.length - 1]);
+    const ids = M.tasks.filter(t => t.stretch && !t.deferred && !t.isDone && MILESTONES.findIndex(x => x.id === t.m) <= lastLate);
+    const stretchH = ids.reduce((a, t) => a + t.rem, 0);
+    const minH = minHoursForDeadlines(state, getToday());
+    const slip = Math.max(...late.map(m => -m.slack));
+    const lines = [], actions = [];
+    if (minH == null) lines.push('<b>Work harder:</b> no pace up to 16 h/day meets the deadlines that are still ahead.');
+    else if (minH > state.hours) {
+      lines.push(`<b>Work harder:</b> ${num(minH)} h/day meets every deadline that has not passed${minH > 10 ? ' (not realistic for long)' : ''}.`);
+      actions.push(`<button class="btn" data-act="fix-hours" data-h="${minH}">Work ${num(minH)} h/day</button>`);
+    }
+    if (ids.length) {
+      lines.push(`<b>Cut scope:</b> ${ids.length} stretch task${ids.length > 1 ? 's' : ''} before the late work free${ids.length > 1 ? '' : 's'} ${fh(stretchH)}.`);
+      actions.push(`<button class="btn" data-act="fix-defer" data-ids="${ids.map(t => t.id).join(',')}">Defer ${ids.length} stretch task${ids.length > 1 ? 's' : ''}</button>`);
+    } else lines.push('<b>Cut scope:</b> no stretch work left to defer.');
+    lines.push(`<b>Re-baseline:</b> pushing every open deadline back ${slip} d absorbs the slip.`);
+    actions.push(`<button class="btn" data-act="rebaseline" data-days="${slip}">Push open deadlines ${slip} d</button>`);
+    html += `<div class="alert late">${lines.map(l => `<p>${l}</p>`).join('')}<div class="actions">${actions.join('')}</div></div>`;
+  }
+  return html;
+}
+
+function todayRow(it, M) {
+  const t = M.tasks.find(x => x.id === it.id);
+  return `<div class="todayrow">
+    <input type="checkbox" data-act="toggle" data-id="${t.id}" aria-label="Mark ${t.id} complete">
+    <div><span class="tid">${t.id}</span>${esc(t.title)}${t.stretch ? '<span class="tag">stretch</span>' : ''}<div class="meta">${fh(it.hours)} planned this day &middot; ${fh(t.rem)} left of ${fh(t.est)}</div></div>
+    <button class="btn small" data-act="bump" data-id="${t.id}" data-d="1" title="Log one hour">+1 h</button>
+  </div>`;
+}
+function renderToday(M) {
+  const logged = M.cfg.hours - M.used;
+  const days = Object.keys(M.dayMap).sort();
+  let body;
+  if (!days.length) {
+    body = `<div class="todayhead">Nothing left to schedule. Every active task is complete.</div>`;
+  } else {
+    const first = days[0];
+    const isToday = first === M.today;
+    let head;
+    if (isToday) head = `${nice(M.today)} &middot; ${fh(state.log[M.today] || 0)} logged today, ${fh(Math.max(0, logged))} of capacity left`;
+    else if (M.today < PLAN_START) head = `Plan starts ${nice(PLAN_START)}. First work day:`;
+    else head = `${nice(M.today)} has no work scheduled (${isHoliday(M.today, M.cfg) ? 'holiday' : !isWorking(M.today, M.cfg) ? 'day off' : 'capacity used'}). Next work day, ${nice(first)}:`;
+    body = `<div class="todayhead">${head}</div>` + M.dayMap[first].map(it => todayRow(it, M)).join('');
+  }
+  return `<h2>Today</h2><div class="card">${body}</div>`;
+}
+
+function pct(M, o, d) { return Math.max(0, Math.min(100, diffDays(o, d) / M.tlDays * 100)); }
+function renderTimeline(M) {
+  const o = PLAN_START;
+  const endC = M.milestones.reduce((a, m) => maxDay(a, maxDay(m.deadline, m.forecast || o)), M.finalDeadline);
+  const end = addDays(endC, 3);
+  M.tlDays = diffDays(o, end) + 1;
+  const w = (a, b) => Math.max(0.6, (diffDays(a, b) + 1) / M.tlDays * 100);
+  const ticks = [];
+  for (let d = weekStart(addDays(o, 7)); d <= end; d = addDays(d, 7)) ticks.push(d);
+  const gridLabeled = ticks.map(d => `<div class="tick" style="left:${pct(M, o, d)}%">${short(d)}</div>`).join('');
+  const gridPlain = ticks.map(d => `<div class="tick" style="left:${pct(M, o, d)}%"></div>`).join('');
+  const hols = M.cfg.holidays.filter(h => h.start && h.end && h.end >= o && h.start <= end).map(h => {
+    const a = maxDay(h.start, o), b = minDay(h.end, end);
+    return `<div class="hol" style="left:${pct(M, o, a)}%;width:${w(a, b)}%" title="Holiday ${short(h.start)} - ${short(h.end)}"></div>`;
+  }).join('');
+  const todayLine = (M.today >= o && M.today <= end) ? `<div class="todayline" style="left:${pct(M, o, M.today)}%" title="Today"></div>` : '';
+  const rows = M.milestones.map(m => {
+    const fEnd = m.forecast || m.baseEnd;
+    const fStart = minDay(m.barStart, fEnd);
+    return `<div class="tlrow"><div class="tllabel" title="${esc(m.id + ' ' + m.name)}">${m.id} ${esc(m.name)}</div><div class="tltrack">
+      ${hols}${gridPlain}
+      <div class="bar base" style="left:${pct(M, o, m.baseStart)}%;width:${w(m.baseStart, m.baseEnd)}%" title="Original plan ${short(m.baseStart)} - ${short(m.baseEnd)}"></div>
+      <div class="bar f-${m.status}" style="left:${pct(M, o, fStart)}%;width:${w(fStart, fEnd)}%" title="Forecast ${short(fStart)} - ${short(fEnd)}"></div>
+      <div class="dl" style="left:${pct(M, o, addDays(m.deadline, 1))}%" title="Deadline ${short(m.deadline)}"></div>
+      ${todayLine}</div></div>`;
+  }).join('');
+  return `<h2>Timeline</h2><div class="tl"><div class="tlinner">
+    <div class="tlrow tlaxis"><div class="tllabel"></div><div class="tltrack">${gridLabeled}${todayLine}</div></div>${rows}</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>forecast</span><span><i style="background:var(--border)"></i>original plan</span><span><i style="background:var(--text);width:2px;height:12px"></i>deadline</span><span><i style="background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px);border:1px solid var(--border)"></i>holiday</span><span><i style="background:var(--accent);width:2px;height:12px"></i>today</span></div></div>`;
+}
+
+function renderMilestones(M) {
+  const rows = M.milestones.map(m => {
+    const pace = m.need == null ? '-' : m.need === Infinity ? '<span class="drift late">no days left</span>' : `<span class="drift late">${num(m.need)} h/day</span>`;
+    return `<tr>
+      <td><b>${m.id}</b> ${esc(m.name)}<div class="exit">${esc(m.exit)}</div></td>
+      <td><input type="date" value="${m.deadline}" data-act="deadline" data-m="${m.id}" aria-label="${m.id} deadline"></td>
+      <td class="mono">${m.forecast ? short(m.forecast) : '-'}</td>
+      <td class="mono">${slackText(m)}</td>
+      <td class="mono">${fh(m.remaining)}</td>
+      <td class="mono">${pace}</td>
+      <td>${pill(m.status)}</td></tr>`;
+  }).join('');
+  return `<h2>Milestones &amp; deadlines</h2><div class="tablewrap"><table>
+    <thead><tr><th>Milestone</th><th>Deadline</th><th>Forecast</th><th>Slack</th><th>Left</th><th>Pace needed</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="muted">Edit a deadline to change the hard line. <button class="btn small ghost" data-act="reset-deadlines">Restore default deadlines</button></p>`;
+}
+
+function taskRow(t) {
+  let when;
+  if (t.deferred) when = '<span class="meta">Deferred, not scheduled</span>';
+  else if (t.isDone) {
+    const c = t.completedOn;
+    const d = c ? diffDays(t.baseEnd, c) : 0;
+    when = `<span class="meta">Done ${c ? short(c) : ''}</span> ${c ? `<span class="drift ${d > 0 ? 'late' : 'ok'}">${d > 0 ? d + ' d after plan' : d < 0 ? -d + ' d early' : 'on plan'}</span>` : ''}`;
+  } else {
+    const d = diffDays(t.baseEnd, t.end);
+    when = `<span class="meta">${short(t.start)}${t.end !== t.start ? ' &rarr; ' + short(t.end) : ''}</span> <span class="drift ${d > 0 ? 'late' : 'ok'}">${d > 0 ? '+' + d + ' d vs plan' : d < 0 ? -d + ' d ahead' : 'on plan'}</span>`;
+  }
+  return `<div class="row ${t.deferred ? 'dim' : ''}">
+    <input type="checkbox" data-act="toggle" data-id="${t.id}" ${t.isDone ? 'checked' : ''} ${t.deferred ? 'disabled' : ''} aria-label="Mark ${t.id} complete">
+    <div><span class="tid">${t.id}</span>${esc(t.title)}${t.stretch ? '<span class="tag">stretch</span>' : ''}${t.risk ? '<span class="tag risk">risk</span>' : ''}<div>${when}</div></div>
+    <div class="ctrl">
+      <button class="btn small" data-act="bump" data-id="${t.id}" data-d="-0.5" aria-label="Log 0.5 hours less" ${t.deferred ? 'disabled' : ''}>&minus;</button>
+      <span>${num(t.done)} /</span>
+      <input type="number" min="0.5" step="0.5" value="${t.est}" data-act="est" data-id="${t.id}" aria-label="${t.id} estimate in hours">
+      <span>h</span>
+      <button class="btn small" data-act="bump" data-id="${t.id}" data-d="0.5" aria-label="Log 0.5 hours more" ${t.deferred ? 'disabled' : ''}>+</button>
+      <button class="btn small ghost" data-act="defer" data-id="${t.id}">${t.deferred ? 'Restore' : 'Defer'}</button>
+    </div></div>`;
+}
+function renderTasks(M) {
+  const firstOpen = M.milestones.find(m => !['done', 'done-late', 'skipped'].includes(m.status));
+  const anyDeferred = M.tasks.some(t => t.deferred);
+  return (anyDeferred ? `<p class="muted"><button class="btn small ghost" data-act="undefer-all">Restore all deferred tasks</button></p>` : '') +
+    M.milestones.map(m => {
+      const open = ui.ms[m.id] !== undefined ? ui.ms[m.id] : !!(firstOpen && firstOpen.id === m.id);
+      return `<details data-kind="ms" data-key="${m.id}" ${open ? 'open' : ''}>
+        <summary><span class="mid">${m.id}</span><span class="mname">${esc(m.name)}</span><span class="mmeta">${fh(m.doneH)} / ${fh(m.total)} &middot; due ${short(m.deadline)}</span>${pill(m.status)}</summary>
+        <div class="exit">Exit: ${esc(m.exit)}</div>
+        <div class="rows">${M.tasks.filter(t => t.m === m.id).map(taskRow).join('')}</div></details>`;
+    }).join('');
+}
+
+function renderDays(M) {
+  const start = M.from;
+  const end = maxDay(M.finalDeadline, M.finalForecast || start);
+  const dls = {};
+  M.milestones.forEach(m => { (dls[m.deadline] = dls[m.deadline] || []).push(m); });
+  const weeks = new Map();
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    const k = weekStart(d);
+    if (!weeks.has(k)) weeks.set(k, []);
+    weeks.get(k).push(d);
+  }
+  let idx = 0;
+  const html = [];
+  weeks.forEach((days, wk) => {
+    let hrs = 0;
+    const rows = [];
+    for (let i = 0; i < days.length; i++) {
+      const d = days[i];
+      if (!isWorking(d, M.cfg)) {
+        let j = i; while (j + 1 < days.length && !isWorking(days[j + 1], M.cfg)) j++;
+        const label = isHoliday(d, M.cfg) ? 'Holiday' : 'Off';
+        rows.push(`<div class="offday">${i === j ? nice(d) : nice(d) + ' &ndash; ' + nice(days[j])} &middot; ${label}${j > i ? ' (' + (j - i + 1) + ' days)' : ''}</div>`);
+        i = j; continue;
+      }
+      const items = M.dayMap[d] || [];
+      const h = items.reduce((a, x) => a + x.hours, 0);
+      hrs += h;
+      const flags = (dls[d] || []).map(m => `<span class="flag ${m.status === 'late' ? 'late' : ''}">Deadline ${m.id}</span>`).join('');
+      rows.push(`<div class="day ${d === M.today ? 'is-today' : ''}">
+        <div><div class="dw">${WD[dow(d)]}</div><div class="dd">${short(d)}</div></div>
+        <div class="items">${flags}${items.length ? items.map(x => `<div class="item" title="${esc(taskTitle(x.id))}"><span class="tid">${x.id}</span>${esc(taskTitle(x.id))} <span class="meta">${fh(x.hours)}</span></div>`).join('') : '<div class="meta">free</div>'}</div>
+        <div class="hrs">${h ? fh(h) : ''}</div></div>`);
+    }
+    const open = ui.wk[wk] !== undefined ? ui.wk[wk] : idx < 2;
+    html.push(`<details class="week" data-kind="wk" data-key="${wk}" ${open ? 'open' : ''}><summary><span><b>Week of ${short(wk)}</b></span><span class="mmeta">${fh(hrs)} planned</span></summary>${rows.join('')}</details>`);
+    idx++;
+  });
+  return `<p class="muted">Forecast from ${nice(start)} to ${nice(end)}. Finished work lives in the Tasks tab.</p>` + html.join('');
+}
+
+function renderSettings(M) {
+  const hol = state.holidays.map((h, i) => `<div class="holrow">
+    <input type="date" value="${h.start}" data-act="hol" data-i="${i}" data-k="start" aria-label="Holiday start">
+    <span>to</span>
+    <input type="date" value="${h.end}" data-act="hol" data-i="${i}" data-k="end" aria-label="Holiday end">
+    <button class="btn small ghost" data-act="hol-del" data-i="${i}">Remove</button></div>`).join('');
+  return `<div class="settings">
+    <div class="field"><label for="hrs">Hours per working day</label><input id="hrs" type="number" min="0.5" max="16" step="0.5" value="${state.hours}" data-act="hours"></div>
+    <div class="field"><label for="wkd">Work on weekends</label><input id="wkd" type="checkbox" data-act="weekends" ${state.weekends ? 'checked' : ''}></div>
+    <div><div class="k" style="margin-bottom:6px">Holidays (no work scheduled)</div>${hol || '<p class="muted">None.</p>'}<button class="btn small" data-act="hol-add">Add holiday range</button></div>
+    <div class="field"><label for="sim">Pretend today is</label><input id="sim" type="date" value="${state.sim || ''}" data-act="sim"> <button class="btn small ghost" data-act="sim-clear">Use real date</button></div>
+    <div class="muted">Progress is saved in this browser (localStorage). Export it to back up or move between browsers.</div>
+    <div class="field"><button class="btn" data-act="export">Export progress</button>
+      <label class="btn" style="min-width:0;color:inherit">Import progress <input type="file" accept="application/json" data-act="import" hidden></label>
+      <button class="btn ghost" data-act="reset-all">Reset everything</button></div>
+  </div>`;
+}
+
+function renderTabs() {
+  const tabs = [['days', 'Day by day'], ['tasks', 'Tasks'], ['settings', 'Settings']];
+  document.getElementById('tabs').innerHTML = tabs.map(([k, l]) =>
+    `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
+}
+
+function render() {
+  const today = getToday();
+  shownToday = realToday();
+  const M = curModel();
+  document.getElementById('sub').textContent =
+    `${num(M.cfg.hours)} h/day from ${nice(PLAN_START)}; ${M.cfg.holidays.filter(h => h.start).map(h => short(h.start) + (h.end !== h.start ? '-' + short(h.end) : '')).join(', ') || 'no holidays'} off; project deadline ${nice(M.finalDeadline)}.`;
+  const chip = document.getElementById('todaychip');
+  chip.textContent = (state.sim ? 'Simulated: ' : 'Today: ') + nice(today);
+  chip.className = 'todaychip' + (state.sim ? ' sim' : '');
+  document.getElementById('summary').innerHTML = renderSummary(M);
+  document.getElementById('alerts').innerHTML = renderAlerts(M);
+  document.getElementById('today').innerHTML = renderToday(M);
+  document.getElementById('timeline').innerHTML = renderTimeline(M);
+  document.getElementById('milestones').innerHTML = renderMilestones(M);
+  renderTabs();
+  document.getElementById('view').innerHTML =
+    ui.tab === 'tasks' ? renderTasks(M) : ui.tab === 'settings' ? renderSettings(M) : renderDays(M);
+}
+
+render();
+setInterval(() => { if (realToday() !== shownToday) render(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && realToday() !== shownToday) render(); });
+</script>
+</body>
+</html>

@@ -175,8 +175,9 @@ const EPS = 1e-9;
 const PLAN_START = '2026-10-12';
 // Aligned with the 150-Day Sprint, restarted 2 Nov 2026 → 31 Mar 2027 (leave 18–25 Oct, sick 26 Oct – 1 Nov).
 // Projects run one phase at a time: ForgeML gets both project blocks (5.5 h) during its phases and 0 h during Lab phases.
+// From 1 Dec (job focus): every ForgeML phase, M10 included, runs before the Lab, so ForgeML gets both project blocks every working day until it is done.
 // Estimates +25%, M7/M8 and merged tasks deferred.
-const SPRINT150 = {"table":{"2026-10-12":0,"2026-10-13":0,"2026-10-14":0,"2026-10-15":0,"2026-10-16":0,"2026-10-17":0,"2026-10-18":0,"2026-10-19":0,"2026-10-20":0,"2026-10-21":0,"2026-10-22":0,"2026-10-23":0,"2026-10-24":0,"2026-10-25":0,"2026-10-26":0,"2026-10-27":0,"2026-10-28":0,"2026-10-29":0,"2026-10-30":0,"2026-10-31":0,"2026-11-01":0,"2026-11-02":5.5,"2026-11-03":5.5,"2026-11-04":5.5,"2026-11-05":5.5,"2026-11-06":5.5,"2026-11-07":5.5,"2026-11-08":0,"2026-11-09":5.5,"2026-11-10":5,"2026-11-11":0,"2026-11-12":0,"2026-11-13":0,"2026-11-14":0,"2026-11-15":0,"2026-11-16":0,"2026-11-17":0,"2026-11-18":0,"2026-11-19":0,"2026-11-20":0,"2026-11-21":0,"2026-11-22":0,"2026-11-23":0,"2026-11-24":0,"2026-11-25":0,"2026-11-26":0,"2026-11-27":0,"2026-11-28":0,"2026-11-29":0,"2026-11-30":0,"2026-12-01":0,"2026-12-02":1.5,"2026-12-03":5.5,"2026-12-04":5.5,"2026-12-05":5.5,"2026-12-06":0,"2026-12-07":5.5,"2026-12-08":5.5,"2026-12-09":5.5,"2026-12-10":5.5,"2026-12-11":5.5,"2026-12-12":5.5,"2026-12-13":0,"2026-12-14":5.5,"2026-12-15":5.5,"2026-12-16":5.5,"2026-12-17":5.5,"2026-12-18":5.5,"2026-12-19":5.5,"2026-12-20":0,"2026-12-21":5.5,"2026-12-22":5.5,"2026-12-23":5.5,"2026-12-24":0,"2026-12-25":0,"2026-12-26":0,"2026-12-27":0,"2026-12-28":0,"2026-12-29":0,"2026-12-30":0,"2026-12-31":0,"2027-01-01":0,"2027-01-02":3.5,"2027-01-03":0,"2027-01-04":2.75,"2027-01-05":2.75,"2027-01-06":2.75,"2027-01-07":2.75,"2027-01-08":2.75,"2027-01-09":2.75,"2027-01-10":0,"2027-01-11":5.5,"2027-01-12":5.5,"2027-01-13":5.5,"2027-01-14":5.5,"2027-01-15":5.5,"2027-01-16":5.5,"2027-01-17":0,"2027-01-18":5,"2027-01-19":0,"2027-01-20":0,"2027-01-21":0,"2027-01-22":0,"2027-01-23":0,"2027-01-24":0,"2027-01-25":0,"2027-01-26":0,"2027-01-27":0,"2027-01-28":0,"2027-01-29":0,"2027-01-30":0,"2027-01-31":0,"2027-02-01":0,"2027-02-02":0,"2027-02-03":0,"2027-02-04":0,"2027-02-05":0,"2027-02-06":0,"2027-02-07":0,"2027-02-08":0,"2027-02-09":0,"2027-02-10":0,"2027-02-11":0,"2027-02-12":0,"2027-02-13":0,"2027-02-14":0,"2027-02-15":0,"2027-02-16":0,"2027-02-17":0,"2027-02-18":0,"2027-02-19":0,"2027-02-20":2.5,"2027-02-21":0,"2027-02-22":5.5,"2027-02-23":0.5,"2027-02-24":5.5,"2027-02-25":5.5,"2027-02-26":5.5,"2027-02-27":5.5,"2027-02-28":0,"2027-03-01":5.5,"2027-03-02":5.5,"2027-03-03":5.5,"2027-03-04":5.5,"2027-03-05":5.5,"2027-03-06":5.5,"2027-03-07":0,"2027-03-08":5.5,"2027-03-09":5.5,"2027-03-10":5.5,"2027-03-11":5.5,"2027-03-12":5.5,"2027-03-13":5.5,"2027-03-14":0,"2027-03-15":5.5,"2027-03-16":5.5,"2027-03-17":5.5,"2027-03-18":5.5,"2027-03-19":5.5,"2027-03-20":5.5,"2027-03-21":0,"2027-03-22":5.5,"2027-03-23":5.5,"2027-03-24":5.5,"2027-03-25":5.5,"2027-03-26":5.5,"2027-03-27":5.5,"2027-03-28":0,"2027-03-29":2.75,"2027-03-30":2.75,"2027-03-31":2.75},"est":{"T01":4.0,"T02":3.0,"T03":1.0,"T04":2.5,"T05":0.5,"T06":1.0,"T07":4.0,"T08":7.5,"T09":6.0,"T10":7.5,"T11":5.0,"T12":7.5,"T13":6.0,"T15":4.0,"T16":5.0,"T17":5.0,"T18":7.5,"T19":5.0,"T20":6.0,"T21":7.5,"T22":10.0,"T23":5.0,"T24":5.0,"T25":4.0,"T26":10.0,"T27":5.0,"T28":12.5,"T29":5.0,"T30":4.0,"T31":7.5,"T32":12.5,"T33":12.5,"T34":7.5,"T35":6.0,"T36":6.0,"T47":15.0,"T48":4.0,"T52":15.0,"T53":6.0,"T54":6.0,"T56":6.0,"T39":6.0,"T61":2.5},"defer":["T14","T43","T55","T58","T59","T62","T37","T38","T40","T41","T42","T44","T45","T46","T49","T50","T51","T60","T57","T47","T48","T52","T53","T54"],"done":["T01","T02","T03","T04","T05","T06"],"deadlines":{"M1":"2026-10-14","M2":"2026-11-17","M3":"2026-12-21","M4":"2026-12-30","M5":"2027-01-23","M6":"2027-01-25","M7":"2027-03-31","M8":"2027-04-15","M9":"2027-03-02"},"hoursAfter":3};
+const SPRINT150 = {"table":{"2026-10-12":0,"2026-10-13":0,"2026-10-14":0,"2026-10-15":0,"2026-10-16":0,"2026-10-17":0,"2026-10-18":0,"2026-10-19":0,"2026-10-20":0,"2026-10-21":0,"2026-10-22":0,"2026-10-23":0,"2026-10-24":0,"2026-10-25":0,"2026-10-26":0,"2026-10-27":0,"2026-10-28":0,"2026-10-29":0,"2026-10-30":0,"2026-10-31":0,"2026-11-01":0,"2026-11-02":5.5,"2026-11-03":5.5,"2026-11-04":5.5,"2026-11-05":5.5,"2026-11-06":5.5,"2026-11-07":5.5,"2026-11-08":0,"2026-11-09":5.5,"2026-11-10":5,"2026-11-11":0,"2026-11-12":0,"2026-11-13":0,"2026-11-14":0,"2026-11-15":0,"2026-11-16":0,"2026-11-17":0,"2026-11-18":0,"2026-11-19":0,"2026-11-20":0,"2026-11-21":0,"2026-11-22":0,"2026-11-23":0,"2026-11-24":0,"2026-11-25":0,"2026-11-26":0,"2026-11-27":0,"2026-11-28":0,"2026-11-29":0,"2026-11-30":0,"2026-12-01":5.5,"2026-12-02":5.5,"2026-12-03":5.5,"2026-12-04":5.5,"2026-12-05":5.5,"2026-12-06":0,"2026-12-07":5.5,"2026-12-08":5.5,"2026-12-09":5.5,"2026-12-10":5.5,"2026-12-11":5.5,"2026-12-12":5.5,"2026-12-13":0,"2026-12-14":5.5,"2026-12-15":5.5,"2026-12-16":5.5,"2026-12-17":5.5,"2026-12-18":5.5,"2026-12-19":5.5,"2026-12-20":0,"2026-12-21":5.5,"2026-12-22":5.5,"2026-12-23":5.5,"2026-12-24":5.5,"2026-12-25":5.5,"2026-12-26":5.5,"2026-12-27":0,"2026-12-28":5.5,"2026-12-29":5.5,"2026-12-30":5.5,"2026-12-31":5.5,"2027-01-01":5.5,"2027-01-02":5.5,"2027-01-03":0,"2027-01-04":2.75,"2027-01-05":2.75,"2027-01-06":2.75,"2027-01-07":2.75,"2027-01-08":2.75,"2027-01-09":2.75,"2027-01-10":0,"2027-01-11":5.5,"2027-01-12":5.5,"2027-01-13":5.5,"2027-01-14":5.5,"2027-01-15":5.5,"2027-01-16":5.5,"2027-01-17":0,"2027-01-18":5.5,"2027-01-19":5.5,"2027-01-20":5.5,"2027-01-21":5.5,"2027-01-22":5.5,"2027-01-23":5.5,"2027-01-24":0,"2027-01-25":5.5,"2027-01-26":5.5,"2027-01-27":5.5,"2027-01-28":5.5,"2027-01-29":5.5,"2027-01-30":5.5,"2027-01-31":0,"2027-02-01":5.5,"2027-02-02":5.5,"2027-02-03":5.5,"2027-02-04":5.5,"2027-02-05":5.5,"2027-02-06":5.5,"2027-02-07":0,"2027-02-08":5.5,"2027-02-09":5.5,"2027-02-10":5.5,"2027-02-11":5.5,"2027-02-12":5.5,"2027-02-13":5.5,"2027-02-14":0,"2027-02-15":2.75,"2027-02-16":2.75,"2027-02-17":2.75,"2027-02-18":2.75,"2027-02-19":2.75,"2027-02-20":2.75,"2027-02-21":0,"2027-02-22":5.5,"2027-02-23":5.5,"2027-02-24":5.5,"2027-02-25":5.5,"2027-02-26":5.5,"2027-02-27":5.5,"2027-02-28":0,"2027-03-01":5.5,"2027-03-02":5.5,"2027-03-03":5.5,"2027-03-04":5.5,"2027-03-05":5.5,"2027-03-06":5.5,"2027-03-07":0,"2027-03-08":5.5,"2027-03-09":5.5,"2027-03-10":5.5,"2027-03-11":5.5,"2027-03-12":5.5,"2027-03-13":5.5,"2027-03-14":0,"2027-03-15":5.5,"2027-03-16":5.5,"2027-03-17":5.5,"2027-03-18":5.5,"2027-03-19":5.5,"2027-03-20":5.5,"2027-03-21":0,"2027-03-22":5.5,"2027-03-23":5.5,"2027-03-24":5.5,"2027-03-25":5.5,"2027-03-26":5.5,"2027-03-27":5.5,"2027-03-28":0,"2027-03-29":2.75,"2027-03-30":2.75,"2027-03-31":2.75},"est":{"T01":4.0,"T02":3.0,"T03":1.0,"T04":2.5,"T05":0.5,"T06":1.0,"T07":4.0,"T08":7.5,"T09":6.0,"T10":7.5,"T11":5.0,"T12":7.5,"T13":6.0,"T15":4.0,"T16":5.0,"T17":5.0,"T18":7.5,"T19":5.0,"T20":6.0,"T21":7.5,"T22":10.0,"T23":5.0,"T24":5.0,"T25":4.0,"T26":10.0,"T27":5.0,"T28":12.5,"T29":5.0,"T30":4.0,"T31":7.5,"T32":12.5,"T33":12.5,"T34":7.5,"T35":6.0,"T36":6.0,"T47":15.0,"T48":4.0,"T52":15.0,"T53":6.0,"T54":6.0,"T56":6.0,"T39":6.0,"T61":2.5,"T63":7.5,"T64":7.5,"T65":5.0,"T66":4.0,"T67":7.5,"T68":12.5,"T69":7.5,"T70":10.0,"T71":6.0,"T72":6.0,"T73":5.0,"T74":4.0,"T75":6.0,"T76":4.0,"T77":5.0,"T78":6.0,"T79":5.0,"T80":6.0,"T81":6.0,"T82":4.0},"defer":["T14","T43","T55","T58","T59","T62","T37","T38","T40","T41","T42","T44","T45","T46","T49","T50","T51","T60","T57","T47","T48","T52","T53","T54"],"done":["T01","T02","T03","T04","T05","T06"],"deadlines":{"M1":"2026-10-14","M2":"2026-11-17","M3":"2026-12-21","M4":"2026-12-30","M5":"2027-01-23","M6":"2027-01-25","M10":"2027-02-05","M7":"2027-03-31","M8":"2027-04-15","M9":"2027-02-08"},"hoursAfter":3};
 const BASE_CFG = { hours: SPRINT150.hoursAfter, weekends: false, holidays: [{ start: '2026-10-18', end: '2026-10-25' }, { start: '2026-10-26', end: '2026-11-01' }], table: SPRINT150.table };
 const STORE_KEY = 'forgeml-schedule-v1';
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -186,12 +187,13 @@ const MILESTONES = [
   { id: 'M1', name: 'Importer v1 closed', deadline: '2026-10-14', exit: 'pytest, ruff and mypy are green; first commit is pushed to GitHub.' },
   { id: 'M2', name: 'C++ toolchain + Forge dialect', deadline: '2026-11-17', exit: 'forge-opt parses and verifies importer output; lit tests are green.' },
   { id: 'M3', name: 'Liveness + memory planning', deadline: '2026-12-21', exit: 'Standalone planner benchmarked; liveness and memory-plan passes run inside forge-opt.' },
-  { id: 'M4', name: 'Fusion + tiling + pipeline', deadline: '2026-12-30', exit: 'import -> fusion -> liveness -> memory plan -> tiling runs end to end in forge-opt.' },
-  { id: 'M5', name: 'Lowering + numerical correctness (v0.1)', deadline: '2027-01-23', exit: 'ForgeML output matches PyTorch eager on CPU; one-command demo and benchmark write-up.' },
+  { id: 'M4', name: 'Fusion + tiling + pipeline', deadline: '2026-12-30', exit: 'import -> fusion -> liveness -> memory plan -> tile-size selection runs end to end in forge-opt.' },
+  { id: 'M5', name: 'Lowering + tiling + vectorization + correctness (v0.1)', deadline: '2027-01-23', exit: 'PyTorch and ONNX front ends; tiled and vectorized code (MLP and conv) matches PyTorch eager on CPU; latency table for untiled vs tiled vs tiled+vectorized; one-command demo.' },
   { id: 'M6', name: 'KV-cache manager', deadline: '2027-01-25', exit: 'PagedAttention-style allocator benchmarked against naive contiguous allocation.' },
+  { id: 'M10', name: 'NPU target (simulated accelerator)', deadline: '2027-02-05', exit: 'forge IR lowers to an npu dialect (DMA + SRAM + matmul unit), runs on a cycle-level simulator that matches PyTorch and reports cycles, DMA bytes and SRAM peak per op; conv2d and an INT8 matmul path run on it.' },
   { id: 'M7', name: 'Triton kernels + GPU validation', deadline: '2027-03-31', exit: 'Fused kernel validated on Metal and CUDA; perf table with roofline analysis.' },
   { id: 'M8', name: 'vLLM integration + serving benchmark', deadline: '2027-04-15', exit: 'ForgeML op running inside vLLM; baseline vs ForgeML serving numbers.' },
-  { id: 'M9', name: 'Portfolio + interview readiness', deadline: '2027-03-02', exit: 'Docs state implemented vs planned honestly; demo, case study, resume, mock interviews done.' }
+  { id: 'M9', name: 'Portfolio + interview readiness', deadline: '2027-02-08', exit: 'Docs state implemented vs planned honestly; demo, case study, resume, mock interviews done.' }
 ];
 
 const TASKS = [
@@ -228,13 +230,24 @@ const TASKS = [
   { id: 'T28', m: 'M4', est: 10, risk: true, title: 'Tiling pass: tile sizes from a memory budget, emitted as attributes (memory-aware)' },
   { id: 'T29', m: 'M4', est: 4, title: 'Tiling tests and invariants (tiles cover the iteration space exactly)' },
   { id: 'T30', m: 'M4', est: 3, title: 'Pass pipeline: import -> fusion -> liveness -> memory plan -> tiling in forge-opt; docs' },
+  { id: 'T62', m: 'M9', est: 5, title: 'GitHub Actions CI: pytest, ruff, mypy, cmake build + lit (runs on every push)' },
 
   { id: 'T31', m: 'M5', est: 6, title: 'Importer phase 2: real weights in IR (transposed data); handle large tensors' },
+  { id: 'T74', m: 'M5', est: 3, title: 'Study ONNX: protobuf graph, initializers, opsets, shape inference; notes (ONNX page)' },
+  { id: 'T75', m: 'M5', est: 5, title: 'ONNX front end: MatMul/Gemm/Add/Relu/Transpose -> forge, initializers as real weights, UnsupportedOpError for the rest' },
+  { id: 'T76', m: 'M5', est: 3, title: 'ONNX tests: export the example models from PyTorch to ONNX; both front ends must give the same forge IR (pytest + lit)' },
+  { id: 'T77', m: 'M5', est: 4, title: 'forge.conv2d (NCHW, stride, padding) with verifier; importer support for aten.conv2d and ONNX Conv' },
+  { id: 'T78', m: 'M5', est: 5, risk: true, title: 'im2col rewrite: conv2d -> forge.im2col + matmul (pattern), so conv reuses the matmul fusion/tiling/vectorization path; lit tests' },
   { id: 'T32', m: 'M5', est: 10, risk: true, title: 'Lowering: forge -> linalg/tensor/arith via conversion patterns' },
+  { id: 'T63', m: 'M5', est: 6, risk: true, title: 'Apply tiling: turn the forge tile-size attributes into real loops (linalg TilingInterface or transform dialect -> scf.for); fused matmul+add+relu tiled together' },
+  { id: 'T64', m: 'M5', est: 6, risk: true, title: 'Vectorize tiled linalg ops into the vector dialect (vector.contract / elementwise); lower vector -> LLVM' },
+  { id: 'T65', m: 'M5', est: 4, title: 'lit tests for tiling and vectorization: loop bounds, remainder tiles, vector shapes' },
   { id: 'T33', m: 'M5', est: 10, risk: true, title: 'Bufferize and lower to LLVM; execute on CPU (mlir-runner or ExecutionEngine)' },
-  { id: 'T34', m: 'M5', est: 6, title: 'Correctness harness: ForgeML output vs PyTorch eager within tolerance (toy and 2-layer MLP)' },
+  { id: 'T34', m: 'M5', est: 6, title: 'Correctness harness: ForgeML output vs PyTorch eager within tolerance (toy MLP, 2-layer MLP, small conv net)' },
+  { id: 'T66', m: 'M5', est: 3, title: 'Kernel latency benchmark on CPU: matmul, fused linear and conv2d, untiled vs tiled vs tiled+vectorized; GFLOP/s table' },
   { id: 'T35', m: 'M5', est: 5, title: 'One-command demo (import, passes, lower, run, compare) and README with diagrams' },
-  { id: 'T36', m: 'M5', est: 5, title: 'Benchmark write-up: peak memory with and without planning; fusion and tiling effects' },
+  { id: 'T36', m: 'M5', est: 5, title: 'Benchmark write-up: peak memory with and without planning; fusion, tiling and vectorization effects' },
+
 
   { id: 'T37', m: 'M6', est: 6, title: 'Study the PagedAttention paper and the vLLM block manager; notes' },
   { id: 'T38', m: 'M6', est: 3, title: 'Design: block table, free list, eviction/reuse, fragmentation metrics, simulator spec' },
@@ -243,6 +256,18 @@ const TASKS = [
   { id: 'T41', m: 'M6', est: 5, title: 'Variable-length workload simulator' },
   { id: 'T42', m: 'M6', est: 5, title: 'Benchmark vs naive contiguous allocation; charts' },
   { id: 'T43', m: 'M6', est: 3, stretch: true, title: 'Write-up of results and limits' },
+
+  { id: 'T67', m: 'M10', est: 6, title: 'Design note: simulated NPU (3 MB SRAM, DMA engine DDR<->SRAM, fixed-shape matmul unit, vector unit); cost model (cycles, bandwidth); what v1 rules out' },
+  { id: 'T68', m: 'M10', est: 10, risk: true, title: 'npu dialect: sram.alloc, dma.load/store, matmul_tile, eltwise; verifiers for SRAM budget and tile shape; lit tests' },
+  { id: 'T69', m: 'M10', est: 6, title: 'SRAM planning: reuse the memory planner (liveness + offsets) for SRAM buffers; reject plans over budget' },
+  { id: 'T70', m: 'M10', est: 8, risk: true, title: 'Lowering: tiled forge/linalg -> npu ops, tile sizes from SRAM budget and matmul-unit shape; lit tests' },
+  { id: 'T71', m: 'M10', est: 5, title: 'Double buffering: overlap DMA of tile i+1 with compute of tile i (scheduling pass)' },
+  { id: 'T72', m: 'M10', est: 5, risk: true, title: 'Simulator (C++): executes npu IR numerically and counts cycles, DMA bytes, SRAM peak, unit utilization per op (perf counters)' },
+  { id: 'T73', m: 'M10', est: 4, title: 'Validate and benchmark: simulator output vs PyTorch; tile-size sweep, single vs double buffering, roofline-style write-up' },
+  { id: 'T79', m: 'M10', est: 4, title: 'Conv2D on the NPU: im2col tiles DMA-ed into SRAM and run on the matmul unit; cycles and DMA bytes vs a direct-conv estimate' },
+  { id: 'T80', m: 'M10', est: 5, title: 'INT8: forge.quantize / dequantize / qmatmul ops with verifiers; quantize-weights pass (per-channel symmetric, scales from calibration)' },
+  { id: 'T81', m: 'M10', est: 5, risk: true, title: 'INT8 on the NPU: int8 matmul unit with int32 accumulation, requantize on the vector unit; simulator support' },
+  { id: 'T82', m: 'M10', est: 3, title: 'INT8 vs FP32: accuracy against PyTorch, cycles and DMA bytes on the simulator; write-up' },
 
   { id: 'T44', m: 'M7', est: 4, risk: true, title: 'Cloud GPU setup: provider, uv env with CUDA torch, ssh workflow, spend cap' },
   { id: 'T45', m: 'M7', est: 8, title: 'Triton fundamentals: vector-add, matmul, fused softmax (local Metal via triton-msl)' },
@@ -263,8 +288,7 @@ const TASKS = [
   { id: 'T58', m: 'M9', est: 5, stretch: true, title: 'Demo video' },
   { id: 'T59', m: 'M9', est: 8, stretch: true, title: 'Two blog posts (compiler pipeline; memory planning and KV cache)' },
   { id: 'T60', m: 'M9', est: 3, title: 'Resume bullets and LinkedIn update' },
-  { id: 'T61', m: 'M9', est: 6, title: 'Mock interviews x3: importer, passes, GPU/vLLM' },
-  { id: 'T62', m: 'M9', est: 5, stretch: true, title: 'GitHub Actions CI: pytest, ruff, mypy, cmake build' }
+  { id: 'T61', m: 'M9', est: 6, title: 'Mock interviews x3: importer, passes, GPU/vLLM' }
 ];
 
 /* ---------- dates ---------- */
@@ -463,12 +487,21 @@ function toRestart2(s) {
   s.deadlines = {}; s.use150 = true; s.restart2 = true;
   return s;
 }
+// One-time move onto the job focus (1 Dec): turns CI (T62) back on and clears deadline overrides so the
+// new milestone dates apply. Ticked tasks, logged hours and estimates are kept.
+function toJobFocus(s) {
+  if (s.jobFocus) return s;
+  delete s.deferred.T62;
+  s.deadlines = {};
+  s.jobFocus = true;
+  return s;
+}
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return toRestart2(toRestart(to150(fromStored(JSON.parse(raw)))));
+    if (raw) return toJobFocus(toRestart2(toRestart(to150(fromStored(JSON.parse(raw))))));
   } catch (e) { /* storage unavailable */ }
-  return toRestart2(toRestart(to150(defaultState())));
+  return toJobFocus(toRestart2(toRestart(to150(defaultState()))));
 }
 function sanitize(s) {
   const d = defaultState();
@@ -501,7 +534,8 @@ function slackText(m) {
 
 /* ---------- actions ---------- */
 function setDone(id, hours) {
-  const est = Math.max(0.5, state.est[id] != null ? state.est[id] : TASKS.find(t => t.id === id).est);
+  // same estimate the forecast uses (150-Day Sprint estimates), so a ticked task really counts as finished
+  const est = Math.max(0.5, state.est[id] != null ? state.est[id] : (SPRINT150.est[id] != null ? SPRINT150.est[id] : TASKS.find(t => t.id === id).est));
   hours = Math.max(0, Math.min(est, hours));
   const prev = state.done[id] || 0;
   const delta = hours - prev;

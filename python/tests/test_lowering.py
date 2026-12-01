@@ -14,6 +14,7 @@ import pytest
 import torch
 from run_mlir import AVAILABLE, execute
 from test_numerics import FORGE_OPT, MODELS, _forge_opt, _model
+from torch import nn
 
 from forge_importer import import_module
 
@@ -69,3 +70,66 @@ def test_the_comparison_can_fail():
         text[:start] + "0000803f" + text[start + 8 :]
     )  # the first weight becomes 1.0
     assert not np.allclose(execute(damaged, x.numpy())[0], good, atol=1e-3)
+
+
+# --- tiled code ------------------------------------------------------------
+
+SMALL_TILES = "--forge-pipeline=budget=4096 acc-budget=4096"  # tiles of 16 x 16 x 16
+
+
+def _tiled(text: str) -> str:
+    return _forge_opt(text, "--convert-forge-to-linalg", "--forge-apply-tiling")
+
+
+def _retile(text: str, tile: tuple[int, int, int]) -> str:
+    """The same IR with every forge.tile replaced: tile sizes the budget would not pick."""
+    return re.sub(
+        r"forge\.tile = array<i64: \d+, \d+, \d+>",
+        f"forge.tile = array<i64: {tile[0]}, {tile[1]}, {tile[2]}>",
+        text,
+    )
+
+
+@pytest.mark.parametrize(
+    ("layers", "shape"),
+    [
+        pytest.param(
+            [nn.Linear(40, 48), nn.ReLU(), nn.Linear(48, 20)], (40, 40), id="ragged-mlp"
+        ),
+        pytest.param([nn.Linear(40, 48)], (2, 20, 40), id="three-dimensional-input"),
+        pytest.param([nn.Linear(40, 48), nn.ReLU()], (40, 40), id="linear-relu"),
+        pytest.param(
+            [nn.Conv2d(3, 8, 3, padding=1), nn.ReLU()], (1, 3, 16, 16), id="conv-relu"
+        ),
+        pytest.param(
+            [nn.Conv2d(2, 6, 3, stride=2), nn.ReLU(), nn.Conv2d(6, 4, 3, padding=1)],
+            (1, 2, 19, 19),
+            id="two-convs",
+        ),
+    ],
+)
+def test_tiled_code_computes_the_same_numbers(layers, shape):
+    """Several tiles along each dimension, the last one partial: the loops must change nothing."""
+    model, x = _model(layers), torch.randn(*shape)
+    tiled = _tiled(_forge_opt(import_module(model, x), SMALL_TILES))
+    assert "scf.for" in tiled
+    _check(tiled, model, x)
+
+
+@pytest.mark.parametrize(
+    "tile",
+    [(8, 32, 16), (32, 8, 8), (16, 16, 40), (40, 16, 16), (48, 64, 8), (5, 7, 3)],
+    ids=lambda t: "x".join(map(str, t)),
+)
+def test_tiles_that_are_not_square_or_do_not_divide_the_problem(tile):
+    """M and N and K are different (40, 64, 40), so swapping two of them would show."""
+    model, x = _model([nn.Linear(40, 64), nn.ReLU()]), torch.randn(40, 40)
+    text = _retile(_forge_opt(import_module(model, x), "--forge-pipeline"), tile)
+    _check(_tiled(text), model, x)
+
+
+def test_a_tile_that_covers_the_problem_adds_no_loop():
+    model, x = _model([nn.Linear(10, 16), nn.ReLU()]), torch.randn(8, 10)
+    tiled = _tiled(_forge_opt(import_module(model, x), "--forge-pipeline"))
+    assert "scf.for" not in tiled and "forge.tile" not in tiled
+    _check(tiled, model, x)

@@ -165,3 +165,23 @@ This is from knowledge of Triton, CUTLASS and IREE, not measured on this machine
 - Are `kstep = 32` and `min_tile = 16` the right constants? They are common, not measured.
 - Per-op overrides (an attribute on the op that fixes the tile)? Not in v1.
 - Pass order: tile after `--forge-fuse`, so a fused op is tiled once.
+
+## Applying the tile (T63)
+
+`--forge-tile` only writes the numbers. `--forge-apply-tiling` turns them into loops, on the linalg IR that `--convert-forge-to-linalg` produces (the lowering carries `forge.tile` onto each `linalg.matmul`):
+
+```bash
+build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg --forge-apply-tiling
+```
+
+It uses upstream's tiling through `TilingInterface` (`scf::tileConsumerAndFuseProducersUsingSCF` and `scf::tileUsingSCF`) and produces `scf.for` loops over tensors. For each matmul with a tile `[Tm, Tn, Tk]`:
+
+1. **M and N loops** go around the whole epilogue: the matmul, the bias it accumulates onto and the relu after it (a linear). They are tiled by the *last* op of that chain and the earlier ones are fused in.
+2. **A K loop** goes around the matmul alone, inside. The matmul accumulates onto the bias, so splitting K is exact, and the relu comes after the K loop: it sees each finished tile, never a partial sum. This is the contract of decision D5 above, now in code.
+3. **A tile as big as its dimension gets no loop** (`40` rows in tiles of `64` is one tile). A tile that does not divide the dimension gives a last partial tile, with dynamic slice sizes (`tensor<?x16xf32>`) from an `affine.min`.
+4. **The attribute is consumed** (`forge.tile` and `forge.tile_bytes` are removed), so a second run does nothing.
+
+Producers of the matmul's *inputs* are not fused into the loops: the transposed weight and the im2col matrix are computed once, before them. Fused, the weight would be transposed again for every tile of rows. (Fusing im2col on purpose, so the matrix never exists in full, is T79.)
+
+**Limits.** Only `linalg.matmul` is tiled; a convolution that the pipeline left as `forge.conv2d` (a batch of two or more) has no tile and no loops. When the matmul is followed by a relu, the bias copy is still made whole before the loops. There is no interchange, no parallel (`scf.forall`) loops and no vectorization yet (T64).
+

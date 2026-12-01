@@ -29,6 +29,12 @@ The pipeline stays inside the forge dialect. `--convert-forge-to-linalg` is the 
 build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg
 ```
 
+After that, `--forge-apply-tiling` turns each matmul's `forge.tile` into `scf.for` loops (see [tiling-design.md](tiling-design.md)):
+
+```bash
+build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg --forge-apply-tiling
+```
+
 ## Options
 
 Options go after the pass name. **Several options are separated by spaces, not commas**, and the whole value is quoted:

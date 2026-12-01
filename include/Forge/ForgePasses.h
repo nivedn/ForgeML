@@ -15,6 +15,9 @@ void registerForgePasses();
 // The lowering of the forge dialect to linalg, tensor and arith (--convert-forge-to-linalg).
 std::unique_ptr<mlir::Pass> createConvertForgeToLinalgPass();
 
+// Turns forge.tile on a linalg.matmul into loops (--forge-apply-tiling), after the lowering.
+std::unique_ptr<mlir::Pass> createApplyTilingPass();
+
 } // namespace forge
 
 #endif // FORGE_FORGEPASSES_H
