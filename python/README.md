@@ -193,3 +193,5 @@ The code is in `src/forge_importer/importer.py`: a dispatch table maps each ATen
 Tests live in `tests/test_importer.py`: exact-text goldens for the canonical models, a structural validity check for everything else, and failure-path tests for each error above.
 
 `tests/test_numerics.py` checks numbers instead of text. `tests/forge_eval.py` is a small numpy interpreter for forge text; the tests import a model, run `build/bin/forge-opt` on the result (im2col, or the whole pipeline) and compare what the interpreter computes with what PyTorch computes. They are skipped until the compiler is built (`just build`), and `just check` builds first.
+
+`tests/test_lowering.py` goes one step further and runs the code. It lowers the result to linalg (`--convert-forge-to-linalg`), bufferizes it and lowers it to LLVM with LLVM's `mlir-opt`, runs it on the CPU with `mlir-runner` (`tests/run_mlir.py` does this), and compares the output with PyTorch's. It needs those two tools from the LLVM install (`LLVM_PREFIX`, default `/opt/homebrew/opt/llvm`) and is skipped without them.

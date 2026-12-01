@@ -21,6 +21,14 @@ Convolutions are rewritten first, so that fusion, tiling and planning all see th
 
 `--forge-pipeline` gives exactly the same result as `--forge-im2col --forge-fuse --forge-tile --forge-memory-plan` one after another. A test checks that.
 
+## After the pipeline
+
+The pipeline stays inside the forge dialect. `--convert-forge-to-linalg` is the next step and leaves it: the result is `linalg`, `tensor` and `arith`, which LLVM's own passes can bufferize and run. See [lowering-design.md](lowering-design.md).
+
+```bash
+build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg
+```
+
 ## Options
 
 Options go after the pass name. **Several options are separated by spaces, not commas**, and the whole value is quoted:

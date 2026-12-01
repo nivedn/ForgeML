@@ -308,5 +308,6 @@ void registerForgePasses() {
   PassRegistration<FusePass>();
   PassRegistration<Im2ColPass>();
   PassRegistration<TilePass>();
+  registerPass([] { return createConvertForgeToLinalgPass(); });
 }
 } // namespace forge
