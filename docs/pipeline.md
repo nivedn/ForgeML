@@ -35,6 +35,12 @@ After that, `--forge-apply-tiling` turns each matmul's `forge.tile` into `scf.fo
 build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg --forge-apply-tiling
 ```
 
+And `--forge-vectorize` turns the ops of each tile into `vector` ops:
+
+```bash
+build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg --forge-apply-tiling --forge-vectorize
+```
+
 ## Options
 
 Options go after the pass name. **Several options are separated by spaces, not commas**, and the whole value is quoted:

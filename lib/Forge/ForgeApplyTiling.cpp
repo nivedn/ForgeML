@@ -15,6 +15,8 @@
 #include "mlir/Pass/Pass.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
+#include <algorithm>
+
 using namespace mlir;
 
 namespace {
@@ -40,6 +42,18 @@ SmallVector<Operation *> epilogueOf(linalg::MatmulOp matmul) {
   return chain;
 }
 
+// Tells --forge-vectorize how big the vectors of an op are. `tile` is the tile of the matmul
+// ([Tm, Tn, Tk], each no bigger than its dimension); an op with two loops (the relu, the bias
+// copy) takes the first two. The slice of a partial last tile is smaller than that, and the
+// vectorizer masks it.
+void hintVectorSizes(ArrayRef<Operation *> ops, ArrayRef<int64_t> tile) {
+  for (Operation *op : ops)
+    if (auto linalgOp = dyn_cast<linalg::LinalgOp>(op))
+      op->setDiscardableAttr(
+          "forge.vector_sizes",
+          DenseI64ArrayAttr::get(op->getContext(), tile.take_front(linalgOp.getNumLoops())));
+}
+
 // Tiles one matmul. The loops over M and N go around the matmul, the bias it accumulates onto and
 // the relu after it; the loop over K goes around the matmul alone, so the relu sees the finished
 // sum of its tile and never a partial one.
@@ -53,6 +67,13 @@ LogicalResult tileMatmul(IRRewriter &rewriter, linalg::MatmulOp matmul, ArrayRef
 
   SmallVector<Operation *> epilogue = epilogueOf(matmul);
   linalg::MatmulOp inner = matmul;
+  // The ops that end up in the tile (or, with no loops, the matmul and its epilogue): they are
+  // told how big their vectors are.
+  SmallVector<Operation *> body = {matmul.getOperation()};
+  body.append(epilogue.begin(), epilogue.end());
+  SmallVector<int64_t> vectorSizes = {std::min(tile[0], result.getDimSize(0)),
+                                      std::min(tile[1], result.getDimSize(1)),
+                                      std::min(tile[2], k)};
 
   if (tm || tn) {
     Operation *anchor = epilogue.empty() ? matmul.getOperation() : epilogue.back();
@@ -61,14 +82,18 @@ LogicalResult tileMatmul(IRRewriter &rewriter, linalg::MatmulOp matmul, ArrayRef
       sizes.push_back(0); // the K loop is added below
     scf::SCFTileAndFuseOptions options;
     options.tilingOptions.setTileSizes(getAsIndexOpFoldResult(ctx, sizes));
-    // Fuse the matmul, the relu and whatever the matmul accumulates onto. A producer of an input
+    // Fuse the matmul, the relu and whatever the matmul accumulates onto (the bias copy or the
+    // zeros): each tile then starts from a tile of its own, not from a slice of one tensor that
+    // every iteration shares, which bufferization could only make safe with a copy. A producer of an input
     // (the transposed weight, the im2col matrix) stays outside: fused, it would be recomputed
     // for every tile.
     options.setFusionControlFn(
         [&](tensor::ExtractSliceOp, OpResult producer,
             bool isDestination) -> std::optional<scf::SCFTileAndFuseOptions::ControlFnResult> {
           Operation *owner = producer.getOwner();
-          if (isDestination || owner == matmul.getOperation() || llvm::is_contained(epilogue, owner))
+          if (isDestination || owner == matmul.getOperation() ||
+              llvm::is_contained(epilogue, owner) ||
+              isa<linalg::BroadcastOp, linalg::FillOp, tensor::EmptyOp>(owner))
             return scf::SCFTileAndFuseOptions::ControlFnResult{};
           return std::nullopt;
         });
@@ -82,7 +107,8 @@ LogicalResult tileMatmul(IRRewriter &rewriter, linalg::MatmulOp matmul, ArrayRef
       rewriter.replaceAllUsesWith(original, replacement);
 
     inner = nullptr;
-    for (Operation *op : tiled->tiledAndFusedOps)
+    body.assign(tiled->tiledAndFusedOps.begin(), tiled->tiledAndFusedOps.end());
+    for (Operation *op : body)
       if (auto m = dyn_cast<linalg::MatmulOp>(op))
         inner = m;
     if (!inner)
@@ -97,8 +123,11 @@ LogicalResult tileMatmul(IRRewriter &rewriter, linalg::MatmulOp matmul, ArrayRef
         scf::tileUsingSCF(rewriter, cast<TilingInterface>(inner.getOperation()), options);
     if (failed(tiled))
       return failure();
+    llvm::erase(body, inner.getOperation());
+    body.append(tiled->tiledOps.begin(), tiled->tiledOps.end());
     rewriter.replaceOp(inner, tiled->replacements);
   }
+  hintVectorSizes(body, vectorSizes);
   return success();
 }
 

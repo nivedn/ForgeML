@@ -5,6 +5,7 @@ add_mlir_dialect_library(MLIRForge
   ForgePasses.cpp
   ForgeToLinalg.cpp
   ForgeApplyTiling.cpp
+  ForgeVectorize.cpp
 
   DEPENDS
   MLIRForgeOpsIncGen
@@ -20,6 +21,8 @@ add_mlir_dialect_library(MLIRForge
   MLIRSCFTransforms
   MLIRTensorDialect
   MLIRTensorTilingInterfaceImpl
+  MLIRVectorDialect
+  MLIRVectorTransforms
   MLIRPass
   MLIRTransformUtils
   planner

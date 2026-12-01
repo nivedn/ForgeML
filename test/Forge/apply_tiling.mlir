@@ -11,7 +11,7 @@
 // CHECK: scf.for
 // CHECK: tensor.extract_slice %{{.*}}[%{{.*}}, %{{.*}}] [%{{.*}}, 16]
 // CHECK: scf.for
-// CHECK: linalg.matmul ins(%{{.*}}, %{{.*}} : tensor<?x?xf32>, tensor<?x16xf32>)
+// CHECK: linalg.matmul {{.*}}ins(%{{.*}}, %{{.*}} : tensor<?x?xf32>, tensor<?x16xf32>)
 // CHECK: scf.yield
 // CHECK: }
 // CHECK: linalg.generic
@@ -88,7 +88,7 @@ func.func @only_k(%x: tensor<8x40xf32>, %w: tensor<40x16xf32>) -> tensor<8x16xf3
 // CHECK-LABEL: func.func @one_tile
 // CHECK-NOT: scf.for
 // CHECK-NOT: forge.tile
-// CHECK: linalg.matmul ins(%arg0, %arg1 : tensor<8x10xf32>, tensor<10x32xf32>)
+// CHECK: linalg.matmul {{.*}}ins(%arg0, %arg1 : tensor<8x10xf32>, tensor<10x32xf32>)
 func.func @one_tile(%x: tensor<8x10xf32>, %w: tensor<10x32xf32>) -> tensor<8x32xf32> {
   %0 = forge.matmul %x, %w {forge.tile = array<i64: 8, 32, 16>} : (tensor<8x10xf32>, tensor<10x32xf32>) -> tensor<8x32xf32>
   return %0 : tensor<8x32xf32>
@@ -99,7 +99,7 @@ func.func @one_tile(%x: tensor<8x10xf32>, %w: tensor<10x32xf32>) -> tensor<8x32x
 // A matmul with no tile attribute is left alone.
 // CHECK-LABEL: func.func @no_tile
 // CHECK-NOT: scf.for
-// CHECK: linalg.matmul ins(%arg0, %arg1 : tensor<40x40xf32>, tensor<40x48xf32>)
+// CHECK: linalg.matmul {{.*}}ins(%arg0, %arg1 : tensor<40x40xf32>, tensor<40x48xf32>)
 func.func @no_tile(%x: tensor<40x40xf32>, %w: tensor<40x48xf32>) -> tensor<40x48xf32> {
   %0 = forge.matmul %x, %w : (tensor<40x40xf32>, tensor<40x48xf32>) -> tensor<40x48xf32>
   return %0 : tensor<40x48xf32>
@@ -162,4 +162,20 @@ func.func @producers_of_inputs_stay_outside(%x: tensor<1x3x16x16xf32>, %w: tenso
   %wt = forge.transpose %flat : (tensor<8x27xf32>) -> tensor<27x8xf32>
   %0 = forge.linear %cols, %wt, %b {forge.tile = array<i64: 16, 8, 16>, forge.tile_bytes = array<i64: 1, 2>} : (tensor<256x27xf32>, tensor<27x8xf32>, tensor<8xf32>) -> tensor<256x8xf32>
   return %0 : tensor<256x8xf32>
+}
+
+// -----
+
+// The bias a linear accumulates onto is copied per tile, inside the loops, from a slice of the
+// bias vector. It is never made whole as a 40 x 48 tensor before them: every tile then starts from
+// a tensor of its own (which bufferization needs, to write the tile in place).
+// CHECK-LABEL: func.func @bias_copied_per_tile
+// CHECK-NOT: linalg.broadcast
+// CHECK: scf.for
+// CHECK: scf.for
+// CHECK: linalg.broadcast ins(%{{.*}} : tensor<16xf32>) outs(%{{.*}} : tensor<?x16xf32>)
+// CHECK: linalg.matmul
+func.func @bias_copied_per_tile(%x: tensor<40x40xf32>, %w: tensor<40x48xf32>, %b: tensor<48xf32>) -> tensor<40x48xf32> {
+  %0 = forge.linear %x, %w, %b {forge.tile = array<i64: 16, 16, 40>, forge.tile_bytes = array<i64: 1, 2>, relu} : (tensor<40x40xf32>, tensor<40x48xf32>, tensor<48xf32>) -> tensor<40x48xf32>
+  return %0 : tensor<40x48xf32>
 }

@@ -183,5 +183,27 @@ It uses upstream's tiling through `TilingInterface` (`scf::tileConsumerAndFusePr
 
 Producers of the matmul's *inputs* are not fused into the loops: the transposed weight and the im2col matrix are computed once, before them. Fused, the weight would be transposed again for every tile of rows. (Fusing im2col on purpose, so the matrix never exists in full, is T79.)
 
-**Limits.** Only `linalg.matmul` is tiled; a convolution that the pipeline left as `forge.conv2d` (a batch of two or more) has no tile and no loops. When the matmul is followed by a relu, the bias copy is still made whole before the loops. There is no interchange, no parallel (`scf.forall`) loops and no vectorization yet (T64).
+The bias the matmul accumulates onto is copied per tile, inside the loops, from a slice of the bias vector: the full M x N bias tensor is never built, and every tile starts from a tensor of its own (which bufferization needs to write a tile in place).
+
+**Limits.** Only `linalg.matmul` is tiled; a convolution that the pipeline left as `forge.conv2d` (a batch of two or more) has no tile and no loops. There is no interchange and there are no parallel (`scf.forall`) loops.
+
+## Vectorizing the tile (T64)
+
+`--forge-apply-tiling` also tells each op of the tile how big its vectors are (`forge.vector_sizes`: the tile, clamped to the size of the problem), and `--forge-vectorize` turns those ops into `vector` ops with upstream's linalg vectorizer:
+
+```bash
+build/bin/forge-opt model.mlir --forge-pipeline --convert-forge-to-linalg --forge-apply-tiling --forge-vectorize
+```
+
+- **The matmul** becomes `vector.transfer_read`s of the two input tiles and the accumulator, one `vector.contract` (`vector<16x16xf32>` times `vector<16x16xf32>`) and a `vector.transfer_write`. The vectorizer first emits the contraction over broadcast 3-D vectors; the pass then runs upstream's transfer-permutation and reduction-to-contract patterns, which fold the broadcasts into the contract's indexing maps and leave the contraction of two matrices.
+- **The relu and the bias copy** become `arith.maximumf` and a broadcast on `vector<16x16xf32>`.
+- **A partial last tile** has dynamic slice sizes, so its transfers and its contraction are wrapped in `vector.mask` with a `vector.create_mask`: the vector has the size of the full tile and the mask says how much is real.
+- **Not vectorized:** an op with no hint (a matmul that was never tiled, the im2col gather, the weight transpose). They stay linalg and become scalar loops.
+
+To run it, `python/tests/run_mlir.py` lowers vector code to LLVM in this order: `--lower-vector-mask`, `--lower-vector-multi-reduction`, `--convert-vector-to-scf=full-unroll=true`, `--convert-vector-to-llvm=vector-contract-lowering=outerproduct`. Without the first, the masks are left in the IR and LLVM cannot take them.
+
+**Limits.**
+- A tiling with a partial tile makes *every* slice of that matmul dynamic, so all its tiles take the masked path, not only the last one. Peeling the loops so the full tiles are static and unmasked would remove that; it is not done.
+- The masked matmul still contracts over broadcast 3-D vectors (`vector<16x16x16xf32>`): the permutation patterns do not see through `vector.mask`. It is correct, and it is the slow case: lowering a model with such tiles takes seconds, and without the contract rewriting at all it did not finish in minutes for a 16 x 16 x 40 tile.
+- Vector sizes are the tile sizes, which `--forge-tile` always chooses as powers of two; there is no scalable vector support.
 

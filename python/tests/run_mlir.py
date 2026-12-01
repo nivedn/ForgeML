@@ -25,11 +25,17 @@ AVAILABLE = MLIR_OPT.exists() and MLIR_RUNNER.exists()
 
 LOWER_TO_LLVM = [
     "--one-shot-bufferize=bufferize-function-boundaries",
+    # vector code: masks first (partial tiles), then the reductions, then the transfers
+    "--lower-vector-mask",
+    "--lower-vector-multi-reduction",
+    "--convert-vector-to-scf=full-unroll=true",
+    "--convert-vector-to-llvm=vector-contract-lowering=outerproduct",
     "--convert-linalg-to-loops",
     "--convert-scf-to-cf",
     "--expand-strided-metadata",
     "--lower-affine",
     "--convert-arith-to-llvm",
+    "--convert-ub-to-llvm",
     "--convert-cf-to-llvm",
     "--convert-func-to-llvm",
     "--finalize-memref-to-llvm",

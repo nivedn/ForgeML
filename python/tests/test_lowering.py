@@ -90,24 +90,24 @@ def _retile(text: str, tile: tuple[int, int, int]) -> str:
     )
 
 
-@pytest.mark.parametrize(
-    ("layers", "shape"),
-    [
-        pytest.param(
-            [nn.Linear(40, 48), nn.ReLU(), nn.Linear(48, 20)], (40, 40), id="ragged-mlp"
-        ),
-        pytest.param([nn.Linear(40, 48)], (2, 20, 40), id="three-dimensional-input"),
-        pytest.param([nn.Linear(40, 48), nn.ReLU()], (40, 40), id="linear-relu"),
-        pytest.param(
-            [nn.Conv2d(3, 8, 3, padding=1), nn.ReLU()], (1, 3, 16, 16), id="conv-relu"
-        ),
-        pytest.param(
-            [nn.Conv2d(2, 6, 3, stride=2), nn.ReLU(), nn.Conv2d(6, 4, 3, padding=1)],
-            (1, 2, 19, 19),
-            id="two-convs",
-        ),
-    ],
-)
+TILED_MODELS = [
+    pytest.param(
+        [nn.Linear(40, 48), nn.ReLU(), nn.Linear(48, 20)], (40, 40), id="ragged-mlp"
+    ),
+    pytest.param([nn.Linear(40, 48)], (2, 20, 40), id="three-dimensional-input"),
+    pytest.param([nn.Linear(40, 48), nn.ReLU()], (40, 40), id="linear-relu"),
+    pytest.param(
+        [nn.Conv2d(3, 8, 3, padding=1), nn.ReLU()], (1, 3, 16, 16), id="conv-relu"
+    ),
+    pytest.param(
+        [nn.Conv2d(2, 6, 3, stride=2), nn.ReLU(), nn.Conv2d(6, 4, 3, padding=1)],
+        (1, 2, 19, 19),
+        id="two-convs",
+    ),
+]
+
+
+@pytest.mark.parametrize(("layers", "shape"), TILED_MODELS)
 def test_tiled_code_computes_the_same_numbers(layers, shape):
     """Several tiles along each dimension, the last one partial: the loops must change nothing."""
     model, x = _model(layers), torch.randn(*shape)
@@ -133,3 +133,40 @@ def test_a_tile_that_covers_the_problem_adds_no_loop():
     tiled = _tiled(_forge_opt(import_module(model, x), "--forge-pipeline"))
     assert "scf.for" not in tiled and "forge.tile" not in tiled
     _check(tiled, model, x)
+
+
+# --- vectorized code ---------------------------------------------------------
+
+
+def _vectorized(text: str) -> str:
+    return _forge_opt(
+        text, "--convert-forge-to-linalg", "--forge-apply-tiling", "--forge-vectorize"
+    )
+
+
+@pytest.mark.parametrize(("layers", "shape"), TILED_MODELS)
+def test_vectorized_code_computes_the_same_numbers(layers, shape):
+    """Contractions and masks for the partial tiles: the vectors must change nothing."""
+    model, x = _model(layers), torch.randn(*shape)
+    vectorized = _vectorized(_forge_opt(import_module(model, x), SMALL_TILES))
+    assert "vector.contract" in vectorized
+    _check(vectorized, model, x)
+
+
+@pytest.mark.parametrize(
+    "tile",
+    [(8, 32, 16), (32, 8, 8), (16, 16, 40), (40, 16, 16), (48, 64, 8), (5, 7, 3)],
+    ids=lambda t: "x".join(map(str, t)),
+)
+def test_vectorized_tiles_that_are_not_square_or_do_not_divide_the_problem(tile):
+    model, x = _model([nn.Linear(40, 64), nn.ReLU()]), torch.randn(40, 40)
+    text = _retile(_forge_opt(import_module(model, x), "--forge-pipeline"), tile)
+    _check(_vectorized(text), model, x)
+
+
+def test_a_tile_that_covers_the_problem_is_one_unmasked_contraction():
+    model, x = _model([nn.Linear(10, 16), nn.ReLU()]), torch.randn(8, 10)
+    vectorized = _vectorized(_forge_opt(import_module(model, x), "--forge-pipeline"))
+    assert "scf.for" not in vectorized and "vector.mask" not in vectorized
+    assert "vector<8x10xf32>, vector<10x16xf32> into vector<8x16xf32>" in vectorized
+    _check(vectorized, model, x)

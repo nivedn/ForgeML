@@ -18,6 +18,9 @@ std::unique_ptr<mlir::Pass> createConvertForgeToLinalgPass();
 // Turns forge.tile on a linalg.matmul into loops (--forge-apply-tiling), after the lowering.
 std::unique_ptr<mlir::Pass> createApplyTilingPass();
 
+// Vectorizes the linalg ops that --forge-apply-tiling gave vector sizes (--forge-vectorize).
+std::unique_ptr<mlir::Pass> createVectorizePass();
+
 } // namespace forge
 
 #endif // FORGE_FORGEPASSES_H
