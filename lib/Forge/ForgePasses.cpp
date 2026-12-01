@@ -3,9 +3,11 @@
 #include "Forge/ForgeLiveness.h"
 #include "Forge/ForgeOps.h"
 #include "memory_planner/check.h"
+#include "memory_planner/tile.h"
 #include "mlir/IR/PatternMatch.h"
 #include "mlir/Pass/Pass.h"
-#include "memory_planner/tile.h"
+#include "mlir/Pass/PassManager.h"
+#include "mlir/Pass/PassRegistry.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
 using namespace mlir;
@@ -203,13 +205,43 @@ struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
   }
 };
 
+// Options of the whole pipeline: the knobs of the passes inside it.
+struct ForgePipelineOptions : PassPipelineOptions<ForgePipelineOptions> {
+  Option<int64_t> alignment{*this, "alignment",
+                            llvm::cl::desc("Byte alignment of every buffer offset"),
+                            llvm::cl::init(64)};
+  Option<int64_t> budget{*this, "budget", llvm::cl::desc("Bytes of staged input slices"),
+                         llvm::cl::init(planner::TileConfig().budget)};
+  Option<int64_t> accBudget{*this, "acc-budget",
+                            llvm::cl::desc("Bytes of fp32 accumulator tile"),
+                            llvm::cl::init(planner::TileConfig().acc_budget)};
+  Option<int64_t> stages{*this, "stages", llvm::cl::desc("Input slices kept in flight"),
+                         llvm::cl::init(planner::TileConfig().stages)};
+};
+
+// fuse -> tile -> memory plan, on every function. Fusion comes first so tiles and buffers are
+// chosen for the fused ops, and planning needs no tiles, so it goes last.
+void buildForgePipeline(OpPassManager &pm, const ForgePipelineOptions &options) {
+  OpPassManager &fn = pm.nest<func::FuncOp>();
+  fn.addPass(std::make_unique<FusePass>());
+  auto tile = std::make_unique<TilePass>();
+  tile->budget = options.budget;
+  tile->accBudget = options.accBudget;
+  tile->stages = options.stages;
+  fn.addPass(std::move(tile));
+  auto plan = std::make_unique<MemoryPlanPass>();
+  plan->alignment = options.alignment;
+  fn.addPass(std::move(plan));
+}
+
 } // namespace
 
 void registerForgePasses() {
+  PassPipelineRegistration<ForgePipelineOptions>(
+      "forge-pipeline", "Fuse, choose tile sizes, then plan buffer memory", buildForgePipeline);
   PassRegistration<PrintLivenessPass>();
   PassRegistration<MemoryPlanPass>();
   PassRegistration<FusePass>();
   PassRegistration<TilePass>();
 }
-
 } // namespace forge

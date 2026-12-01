@@ -24,5 +24,12 @@ pytest:
 lit: build
     uv run --project python lit test
 
+# standalone memory planner and tiling library: build and run its tests
+planner:
+    cmake -S standalone/memory_planner -B build/planner
+    cmake --build build/planner
+    ctest --test-dir build/planner --output-on-failure
+
 # everything
-check: build lint pytest lit
+check: build lint pytest lit planner
+
