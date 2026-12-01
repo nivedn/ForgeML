@@ -1,7 +1,7 @@
 """Lowered code, run on the CPU, computes what PyTorch computes.
 
 The model is imported, optionally sent through the pass pipeline, lowered to linalg and run with
-mlir-runner (see run_mlir.py). Every forge op is exercised: matmul, linear, add, relu, transpose,
+mlir-runner (see forge_importer/execute.py). Every forge op is exercised: matmul, linear, add, relu, transpose,
 reshape, conv2d (including a batch of two, which the pipeline leaves as a convolution) and, through
 the pipeline, im2col. The tests need the built compiler and LLVM's mlir-opt and mlir-runner, and
 are skipped without them.
@@ -12,11 +12,11 @@ import re
 import numpy as np
 import pytest
 import torch
-from run_mlir import AVAILABLE, execute
 from test_numerics import FORGE_OPT, MODELS, _forge_opt, _model
 from torch import nn
 
 from forge_importer import import_module
+from forge_importer.execute import AVAILABLE, execute
 
 pytestmark = pytest.mark.skipif(
     not (AVAILABLE and FORGE_OPT.exists()),

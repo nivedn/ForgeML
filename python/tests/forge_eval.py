@@ -53,8 +53,15 @@ def _im2col(x, kernel, strides, padding):
     return rows
 
 
-def evaluate(text: str, x: np.ndarray) -> list[np.ndarray]:
-    """Runs the function in `text` on the input `x` and returns its results."""
+def evaluate(
+    text: str, x: np.ndarray, arena: bytearray | None = None
+) -> list[np.ndarray]:
+    """Runs the function in `text` on the input `x` and returns its results.
+
+    With an `arena`, every result that has a memory-plan placement (`forge.offset`, `forge.size`)
+    is written into the arena at that offset and later reads see the arena, not a private copy. A
+    plan that lets two live values share bytes then corrupts one of them, and the numbers come
+    out wrong. Filling the arena with NaNs first also catches a read of bytes never written."""
     body, _, trailer = text.partition("\n{-#")
     resources = {
         name: bytes.fromhex(blob[2:])[4:]  # skip the 4-byte alignment header
@@ -66,7 +73,7 @@ def evaluate(text: str, x: np.ndarray) -> list[np.ndarray]:
         line = raw.strip()
         if line.startswith("return "):
             names = line.removeprefix("return ").split(" : ")[0].split(", ")
-            return [values[n] for n in names]
+            return [np.array(values[n]) for n in names]
         m = re.fullmatch(r"(%\w+) = forge\.(\w+) (.*)", line)
         if not m:
             continue
@@ -123,5 +130,17 @@ def evaluate(text: str, x: np.ndarray) -> list[np.ndarray]:
         else:
             raise NotImplementedError(f"forge.{op}")
         assert list(result.shape) == result_dims, f"{line}: computed {result.shape}"
-        values[name] = np.asarray(result, dtype=np.float32)
+        result = np.asarray(result, dtype=np.float32)
+        placed = re.search(
+            r"forge\.offset = (\d+) : i64, forge\.size = (\d+)", attr_text
+        )
+        if arena is not None and placed:
+            offset, size = int(placed.group(1)), int(placed.group(2))
+            assert result.nbytes <= size and offset + size <= len(arena), line
+            view = np.frombuffer(
+                arena, dtype=np.float32, count=result.size, offset=offset
+            ).reshape(result.shape)
+            view[...] = result
+            result = view
+        values[name] = result
     raise AssertionError("function has no return")

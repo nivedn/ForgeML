@@ -1,7 +1,7 @@
 [project]
 name = "forge-importer"
 version = "0.1.0"
-description = "Add your description here"
+description = "PyTorch/ONNX importer and CPU runner for the forge MLIR dialect"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-forge-importer = "forge_importer:main"
+forge-verify = "forge_importer.verify:main"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

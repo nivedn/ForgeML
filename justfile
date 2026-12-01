@@ -30,6 +30,9 @@ planner:
     cmake --build build/planner
     ctest --test-dir build/planner --output-on-failure
 
+# correctness harness: compiled code vs PyTorch on every model, front end, configuration and input
+verify: build
+    cd python && uv run forge-verify
+
 # everything
 check: build lint pytest lit planner
-
