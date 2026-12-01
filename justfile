@@ -34,5 +34,9 @@ planner:
 verify: build
     cd python && uv run forge-verify
 
+# kernel latency on the CPU (a few minutes: LLVM takes ~15 s on each vectorized kernel)
+bench: build
+    cd python && uv run forge-benchmark
+
 # everything
 check: build lint pytest lit planner
