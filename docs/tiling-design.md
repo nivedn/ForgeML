@@ -144,7 +144,7 @@ This is from knowledge of Triton, CUTLASS and IREE, not measured on this machine
 
 ## Non-goals (deliberately out of scope)
 
-- **Loop emission or codegen.** The pass only records sizes.
+- **Loop emission or codegen.** The pass only records sizes. (Triton source from these sizes is the separate tool `forge-triton`, T47: [triton-codegen.md](triton-codegen.md).)
 - **A cost model, autotuning, or a search for the best tile.** The heuristic is fixed. It does not account for tensor-core instruction shapes, warp layout, bank conflicts, occupancy or L2 reuse. Real speed needs an autotuner on top.
 - **A hardware model.** The limits are three numbers.
 - **Multi-level tiling** (registers, then shared memory, then L2).

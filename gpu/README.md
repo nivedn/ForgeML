@@ -9,7 +9,7 @@ Triton and its Metal backend are heavy, and Metal's is an alpha.
 | `kernels/basics.py` | T45: vector add, softmax, tiled matmul |
 | `kernels/fused_linear.py` | T46: `relu(x @ w.T + b)` in one kernel, with autotune configs; `FusedLinear` for M8 |
 | `bench/` | T49: eager PyTorch against the fused kernel, a measured roofline, tables and charts |
-| `tests/` | against torch; `test_bench_model.py` needs no GPU |
+| `tests/` | against torch; `test_bench_model.py` needs no GPU; `test_codegen.py` checks the source `forge-triton` generates (T47, [docs/triton-codegen.md](../docs/triton-codegen.md)) and runs in Triton's CPU interpreter |
 
 **Status:** run on an NVIDIA RTX 4090 (tests: 94 pass; benchmark: [docs/gpu-benchmark.md](../docs/gpu-benchmark.md)).
 **Metal: blocked.** Not run on Metal. With Xcode 27.2 and its Metal Toolchain installed, triton-msl 0.3.0

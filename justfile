@@ -78,6 +78,10 @@ gpu-test:
 gpu-bench *args:
     cd gpu && .venv/bin/python -m bench.run_linear {{args}}
 
+# Triton source from tiled forge IR: text tests are in `just lit`; this runs the generated kernels against torch (CPU interpreter without a GPU)
+gpu-codegen: build
+    cd gpu && .venv/bin/python -m pytest -q tests/test_codegen.py
+
 # everything
 check: build kvcache lint pytest lit planner npusim
 
