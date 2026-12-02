@@ -74,7 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(exist_ok=True)
     server = subprocess.Popen(
         ["vllm", "serve", args.model, "--dtype", "float16", "--port", str(args.port),
-         "--max-model-len", str(args.max_model_len), "--seed", "0"],
+         "--max-model-len", str(args.max_model_len), "--seed", "0",
+         # the same prompts are sent at every concurrency: a prefix cache would serve the later runs
+         "--no-enable-prefix-caching"],
     )  # fmt: skip
     runs = []
     try:
