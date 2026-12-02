@@ -1,6 +1,8 @@
 # Demo video: storyboard (T58)
 
-About four minutes, one take of the terminal and the browser, no editing needed. **The video itself is not recorded**: this is the script and the exact commands, each run before it was written down. Record it with QuickTime (File > New Screen Recording) or `brew install asciinema` and `asciinema rec`; read the narration or paraphrase it.
+The video is `forgeml-demo.mp4`, built by `make_video.py` from this storyboard: `uv run --with pillow --with playwright --with imageio-ffmpeg python docs/demo/make_video.py` (macOS, Google Chrome, `just build` done). Every terminal screen is the real output of the command shown; every page screen is a screenshot of `docs/case-study.html`; captions are burned in. The voice is macOS `say` (Samantha) until you record your own: **[voiceover-script.md](voiceover-script.md)** has the 14 lines, what is on screen for each, and how to save the clips (`docs/demo/voice/01.m4a` ... `14.m4a`); the build then uses your clips, sized to your speech.
+
+The table below is the original plan for a live screen recording, if you prefer that. Record it with QuickTime (File > New Screen Recording) or `brew install asciinema` and `asciinema rec`; read the narration or paraphrase it. Times in the table are for a live take (about four minutes); the built video is shorter.
 
 Before recording: `just build`, `cd python && uv sync`, a terminal at the repository root with a large font, a dark theme, and `PS1='$ '`. Open `docs/case-study.html` in a browser (a local file is fine). Every command below takes under five seconds unless noted.
 

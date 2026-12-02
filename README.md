@@ -6,6 +6,10 @@ A small neural-network compiler built on MLIR, written to learn how one works. I
 
 It is a learning project, not a framework. The compiler handles a few operators (`Linear`, `Conv2d`, `ReLU`), `float32` and static shapes, and its CPU code runs at 3 to 25% of the speed of PyTorch's own CPU kernels. Around it sit three smaller pieces built on the same IR or the same ideas: a simulated NPU (with INT8), a paged KV-cache allocator, and, for GPUs, Triton kernels (hand-written and validated on an RTX 4090, put inside vLLM, and generated from tiled forge IR). What each does, it does end to end, and every claim below is checked by a test or a command you can run; the [status table](#status-built-and-not) says which parts are built, how each was checked, and what is not done.
 
+[![Demo video: the pipeline, the memory plan and the generated Triton kernel](docs/demo/forgeml-demo-thumb.png)](docs/demo/forgeml-demo.mp4)
+
+*A short demo (click to play): the CPU pipeline stage by stage, the memory plan, a generated Triton kernel. The screens are the real output of the commands, and the voice is synthetic. [How it was made](docs/demo/storyboard.md).*
+
 ## The pipeline
 
 ```mermaid
@@ -41,7 +45,7 @@ Blue is the `forge` dialect, which this repository defines. The importer and eve
 | `forge-triton`: Triton source from tiled IR (T47) | built | text tests, the CPU interpreter, a PTX compile for sm_89, nine small cases on the 4090 | no timing, nothing at realistic sizes, no autotune; `linear` and `matmul` only |
 | The op inside vLLM (OPT-1.3B) | built; serves correctly | 361 of 384 greedy tokens match (the one difference is an exact tie); two serving runs of each configuration | **no speedup**: equal within noise, and a time-to-first-token that looks 15 to 20% worse at 32 streams, unexplained; one model, no profile |
 | Continuous integration (T62) | written: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs what `just check` runs, on macOS arm64, for every push and pull request | green on GitHub's macOS arm64 runner (first green run 2026-12-02, about 12 minutes cold); `just check` also passes locally | the GPU, vLLM and Triton numeric tests (they need a CUDA GPU) and the benchmarks are not in CI; two tests that compare trained or float32 results with stored text are skipped on CI, because their last digits depend on the CPU |
-| Portfolio (M9) | built: this status table, CI, a [case study page](docs/case-study.html), two draft blog posts ([compiler](docs/blog/compiler-pipeline.md), [memory and KV cache](docs/blog/memory-and-kv-cache.md)), [resume and LinkedIn text](docs/portfolio/resume-and-linkedin.md), a [demo storyboard](docs/demo/storyboard.md) | the numbers in each are the ones in `docs/data` | the demo **video is not recorded** (the storyboard has the script and commands); the blog posts are unpublished drafts; mock interviews are not done |
+| Portfolio (M9) | built: this status table, CI, a [case study page](docs/case-study.html), two draft blog posts ([compiler](docs/blog/compiler-pipeline.md), [memory and KV cache](docs/blog/memory-and-kv-cache.md)), [resume and LinkedIn text](docs/portfolio/resume-and-linkedin.md), a [demo video](docs/demo/forgeml-demo.mp4) with its [storyboard](docs/demo/storyboard.md) and the script that builds it | the numbers in each are the ones in `docs/data` | the demo video has a synthetic voice and screens built from the real command output, not a screen recording of a person; the blog posts are unpublished drafts; mock interviews are not done |
 
 ## Try it
 
