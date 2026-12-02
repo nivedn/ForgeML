@@ -5,7 +5,9 @@ runs it through `forge-opt --forge-fuse --forge-tile` and `forge-triton`, and ru
 in a subprocess against torch. With no GPU the subprocess uses Triton's interpreter (TRITON_INTERPRET=1,
 on the CPU), so the emitted source is checked everywhere; on CUDA it runs for real.
 
-Needs the C++ build (`just build`), so it skips without build/bin/forge-triton.
+Most tests need the C++ build (`just build`) and skip without build/bin/forge-triton. The generated modules are
+also committed in `generated/` (`python -m tests.test_codegen` rewrites them), so a machine with a GPU and no
+MLIR, a rented one, can run them for real: `test_fixture_on_gpu`.
 """
 
 import os
@@ -18,9 +20,10 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "build" / "bin"
-pytestmark = pytest.mark.skipif(
+needs_build = pytest.mark.skipif(
     not (BIN / "forge-triton").exists(), reason="forge-triton is not built"
 )
+FIXTURES = Path(__file__).parent / "generated"
 
 DRIVER = """
 import importlib.util, sys, torch
@@ -100,8 +103,8 @@ def generate(tmp_path, ir, opt_flags, fuse=True):
     return gen
 
 
-def run(tmp_path, ir, opt_flags, dtype, lead, k, n, relu=True, fuse=True):
-    gen = generate(tmp_path, ir, opt_flags, fuse)
+def execute(tmp_path, gen_path, dtype, lead, k, n, relu=True):
+    """Run a generated module on random inputs against torch."""
     torch.manual_seed(0)
     dt = {"f32": torch.float32, "f16": torch.float16}[dtype]
     x = torch.randn(*lead, k).to(dt)
@@ -112,7 +115,7 @@ def run(tmp_path, ir, opt_flags, dtype, lead, k, n, relu=True, fuse=True):
     if not torch.cuda.is_available():
         env["TRITON_INTERPRET"] = "1"
     subprocess.run(
-        [sys.executable, "-c", DRIVER, tmp_path / "gen.py", tmp_path / "args.pt", tmp_path / "out.pt"],
+        [sys.executable, "-c", DRIVER, gen_path, tmp_path / "args.pt", tmp_path / "out.pt"],
         env=env, check=True, capture_output=True, text=True,
     )  # fmt: skip
     got = torch.load(tmp_path / "out.pt")
@@ -121,6 +124,11 @@ def run(tmp_path, ir, opt_flags, dtype, lead, k, n, relu=True, fuse=True):
     tol = 1e-4 if dtype == "f32" else 2e-2
     assert got.shape == want.shape and got.dtype == dt
     torch.testing.assert_close(got.float(), want, rtol=tol, atol=tol)
+
+
+def run(tmp_path, ir, opt_flags, dtype, lead, k, n, relu=True, fuse=True):
+    gen = generate(tmp_path, ir, opt_flags, fuse)
+    execute(tmp_path, tmp_path / "gen.py", dtype, lead, k, n, relu)
     return gen
 
 
@@ -148,12 +156,14 @@ CASES = [
 ]
 
 
+@needs_build
 @pytest.mark.parametrize("lead,k,n,dtype,tile", CASES)
 def test_generated_kernel_matches_torch(tmp_path, lead, k, n, dtype, tile):
     flags = [f"--forge-tile={tile}"] if tile else ["--forge-tile"]
     run(tmp_path, forge_ir(lead, k, n, dtype), flags, dtype, lead, k, n)
 
 
+@needs_build
 def test_without_relu_and_unfused(tmp_path):
     """A matmul with no bias (the add and relu stay torch ops) and a linear without relu."""
     ir = forge_ir([20], 40, 24, "f32", relu=False)
@@ -164,6 +174,7 @@ def test_without_relu_and_unfused(tmp_path):
     assert "forge_matmul_0" in gen and "forge_linear" not in gen
 
 
+@needs_build
 @pytest.mark.skipif(
     torch.cuda.is_available(),
     reason="on CUDA the kernels are compiled by the runs above",
@@ -183,6 +194,7 @@ def test_generated_kernel_lowers_to_ptx(tmp_path, lead, k, n, dtype, tile):
     assert int(out.stdout) == 1
 
 
+@needs_build
 @pytest.mark.skipif(
     torch.cuda.is_available(),
     reason="on CUDA the kernels are compiled by the runs above",
@@ -196,3 +208,39 @@ def test_matmul_lowers_to_ptx(tmp_path):
         env=dict(os.environ, TRITON_MOCK_PTX_VERSION="12.4"), capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert out.returncode == 0, out.stderr[-1500:]
+
+
+# the committed modules: (name, lead, K, N, dtype, tile options, relu, fuse)
+SPECS = [(f"case{i}", *c, True, True) for i, c in enumerate(CASES)] + [
+    ("no_relu", [20], 40, 24, "f32", "", False, True),
+    ("unfused_matmul", [20], 40, 24, "f32", "", False, False),
+]
+
+
+def _source(tmp_path, spec):
+    _, lead, k, n, dtype, tile, relu, fuse = spec
+    flags = [f"--forge-tile={tile}"] if tile else ["--forge-tile"]
+    return generate(tmp_path, forge_ir(lead, k, n, dtype, relu), flags, fuse)
+
+
+@needs_build
+@pytest.mark.parametrize("spec", SPECS, ids=[s[0] for s in SPECS])
+def test_committed_fixture_is_current(tmp_path, spec):
+    assert (FIXTURES / f"{spec[0]}.py").read_text() == _source(tmp_path, spec)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+@pytest.mark.parametrize("spec", SPECS, ids=[s[0] for s in SPECS])
+def test_fixture_on_gpu(tmp_path, spec):
+    name, lead, k, n, dtype, _, relu, _ = spec
+    execute(tmp_path, FIXTURES / f"{name}.py", dtype, lead, k, n, relu)
+
+
+if __name__ == "__main__":  # rewrite the committed modules (needs the build)
+    import tempfile
+
+    FIXTURES.mkdir(exist_ok=True)
+    for spec in SPECS:
+        with tempfile.TemporaryDirectory() as d:
+            (FIXTURES / f"{spec[0]}.py").write_text(_source(Path(d), spec))
+    print(f"wrote {len(SPECS)} modules to {FIXTURES}")
