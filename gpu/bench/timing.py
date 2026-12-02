@@ -17,14 +17,31 @@ def seconds(
     for _ in range(warmup):
         fn()
     synchronize()
+    run = _graphed(fn, inner) or (lambda: [fn() for _ in range(inner)])
     samples = []
     for _ in range(reps):
         start = time.perf_counter()
-        for _ in range(inner):
-            fn()
+        run()
         synchronize()
         samples.append((time.perf_counter() - start) / inner)
     return statistics.median(samples)
+
+
+def _graphed(fn: Callable[[], object], inner: int) -> Callable[[], None] | None:
+    """On CUDA, `inner` calls recorded into one graph and replayed: the GPU time of the kernels,
+    without the ~10-60 us of Python launch cost per call that would dominate a small shape (and
+    would punish Triton's autotuned launcher more than torch's C++ one). None where there are no
+    CUDA graphs (Metal) or the call cannot be captured; the caller then times plain launches."""
+    if not torch.cuda.is_available():
+        return None
+    try:
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            for _ in range(inner):
+                fn()
+        return graph.replay
+    except Exception:  # shortcut: any capture failure falls back to eager timing, not logged
+        return None
 
 
 def measure_peaks(device: str, dtype: torch.dtype = torch.float32) -> dict[str, float]:

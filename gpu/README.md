@@ -11,8 +11,8 @@ Triton and its Metal backend are heavy, and Metal's is an alpha.
 | `bench/` | T49: eager PyTorch against the fused kernel, a measured roofline, tables and charts |
 | `tests/` | against torch; `test_bench_model.py` needs no GPU |
 
-**Status: written, not yet run on a GPU.** The tests and the benchmark have not been run: the
-environment below was still building when this was written. Nothing here has a measured number yet.
+**Status:** run on an NVIDIA RTX 4090 (tests: 53 pass; benchmark: [docs/gpu-benchmark.md](../docs/gpu-benchmark.md)).
+Not yet run on Metal: that needs the Metal Toolchain of Xcode (`xcodebuild -downloadComponent MetalToolchain`).
 
 ## Environment
 
@@ -29,8 +29,9 @@ uv pip install --python .venv/bin/python \
   "triton @ git+https://github.com/triton-lang/triton.git@4da2e268dcccf090370e7bb7b59940e7567bf0ce"
 ```
 
-On a CUDA machine, `pip install torch triton` is enough. The Metal compiler component of Xcode is
-not needed (`triton-msl` compiles shader source at run time; checked that Metal itself does).
+On a CUDA machine, `pip install torch triton` is enough. On the Mac, Xcode with its Metal
+Toolchain is needed (`xcodebuild -downloadComponent MetalToolchain`, after `xcodebuild -runFirstLaunch`):
+without it `xcrun metal` fails and Triton finds "0 active drivers".
 
 ## Run
 

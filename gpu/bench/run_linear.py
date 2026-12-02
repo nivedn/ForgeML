@@ -8,11 +8,11 @@ Writes ../docs/data/gpu-<device>.json and ../docs/img/gpu-roofline-<device>.svg,
 """
 
 import argparse
+import itertools
 import json
 import re
 import subprocess
 import sys
-from functools import partial
 from pathlib import Path
 
 import torch
@@ -43,6 +43,17 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
+def _cycling(fn, x, ws, bs):
+    """A call of `fn(x, w, b, True)` that takes the next weight of `ws` each time it is called."""
+    turns = itertools.cycle(range(len(ws)))
+
+    def call():
+        i = next(turns)
+        return fn(x, ws[i], bs[i], True)
+
+    return call
+
+
 def run(
     shapes, dev: str, dtype: torch.dtype
 ) -> tuple[dict, list[tuple[model.Point, model.Point]]]:
@@ -63,12 +74,16 @@ def run(
         torch.testing.assert_close(
             fused_linear(x, w, b, True), reference(x, w, b, True), **tol
         )
+        # Cycle through enough copies of the weight that none is still in the GPU's L2 cache when
+        # it comes round again (the 4090 has 72 MB): otherwise a memory-bound shape times the cache.
+        copies = max(2, min(64, -(-(192 * 2**20) // w.nbytes)))
+        ws, bs = [w, *(w.clone() for _ in range(copies - 1))], [b] * copies
         eager = model.Point(
             "eager",
             m,
             n,
             k,
-            seconds(partial(reference, x, w, b, True)),
+            seconds(_cycling(reference, x, ws, bs), inner=copies),
             model.eager_bytes(m, n, k, element),
         )
         fused = model.Point(
@@ -76,7 +91,7 @@ def run(
             m,
             n,
             k,
-            seconds(partial(fused_linear, x, w, b, True)),
+            seconds(_cycling(fused_linear, x, ws, bs), inner=copies),
             model.ideal_bytes(m, n, k, element),
         )
         rows.append((eager, fused))
