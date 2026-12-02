@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForgeML case study</title>
+<meta name="description" content="A small MLIR-based neural-network compiler, a simulated NPU, a paged KV-cache simulator and Triton GPU kernels inside vLLM: what was built, what was measured, and what did not work.">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa;
+  --accent: #0969da; --accent-soft: #ddf4ff; --ok: #1a7f37; --warn: #9a6700; --warn-soft: #fff8c5;
+  --a: #8c959f; --b: #0969da; --c: #1a7f37;
+  --max: 46rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #30363d; --soft: #151b23;
+    --accent: #58a6ff; --accent-soft: #0c2d6b; --ok: #3fb950; --warn: #d29922; --warn-soft: #3a2f0b;
+    --a: #8b949e; --b: #58a6ff; --c: #3fb950;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.6;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: var(--max); margin: 0 auto; padding: 2.5rem 16px 5rem; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.45rem; margin: 3rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.05rem; margin: 1.6rem 0 .3rem; }
+p, ul, ol { margin: .7rem 0; }
+a { color: var(--accent); }
+code { font: .88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--soft);
+  padding: .1em .35em; border-radius: 4px; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: .3rem 0 1.2rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; margin: 1.4rem 0; }
+.fact { border: 1px solid var(--line); border-radius: 8px; padding: .7rem .8rem; background: var(--soft); }
+.fact b { display: block; font-size: 1.35rem; line-height: 1.2; }
+.fact span { color: var(--muted); font-size: .85rem; }
+.honest { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: .7rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0; }
+figure { margin: 1.4rem 0; }
+figure svg, figure img { max-width: 100%; height: auto; display: block; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; margin: 1rem 0; display: block; overflow-x: auto; }
+th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.tag.ok { color: var(--ok); border-color: var(--ok); }
+.tag.no { color: var(--warn); border-color: var(--warn); }
+.bar { height: .7rem; border-radius: 3px; background: var(--b); min-width: 2px; }
+.bar.a { background: var(--a); }
+nav.toc { font-size: .9rem; color: var(--muted); margin: 1rem 0 0; }
+nav.toc a { margin-right: .8rem; white-space: nowrap; }
+.t { fill: var(--fg); font: 12px system-ui, sans-serif; }
+.tm { fill: var(--muted); font: 11px system-ui, sans-serif; }
+.box { fill: var(--soft); stroke: var(--line); stroke-width: 1.2; }
+.ours { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+.ext { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.arrow { stroke: var(--muted); stroke-width: 1.3; fill: none; }
+.axis { stroke: var(--line); stroke-width: 1; }
+footer { margin-top: 3rem; color: var(--muted); font-size: .88rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>ForgeML</h1>
+<p class="lede">A small neural-network compiler built on MLIR, and the experiments around it: a simulated NPU, a paged KV-cache allocator, and Triton kernels on a real GPU, inside vLLM. Built to learn how these systems work, measured honestly, including where it did not pay off.</p>
+
+<div class="facts">
+  <div class="fact"><b>PyTorch → LLVM</b><span>importer, <code>forge</code> dialect, fusion, tiling, memory plan, vectors, CPU run checked against PyTorch</span></div>
+  <div class="fact"><b>29–68% less memory</b><span>planner arena vs one buffer per value; equal to the lower bound on all four models</span></div>
+  <div class="fact"><b>95% of KV memory</b><span>holds tokens with paging (20–50% contiguous), in a simulator</span></div>
+  <div class="fact"><b>95–99% of roof</b><span>fused Triton kernel at decode shapes on an RTX 4090</span></div>
+</div>
+
+<div class="honest"><b>Read this first.</b> The CPU code runs at <b>3 to 25%</b> of PyTorch's speed. The NPU is <b>invented</b> and simulated. The KV-cache work is a <b>simulation</b>. The Triton kernel inside vLLM is <b>not faster</b> than stock. None of this is a production compiler; it is a set of working, tested pieces with their limits written down.</div>
+
+<nav class="toc">
+  <a href="#pipeline">Pipeline</a><a href="#memory">Memory planning</a><a href="#speed">Tiling and vectors</a><a href="#kv">KV cache</a><a href="#npu">Simulated NPU</a><a href="#gpu">GPU and vLLM</a><a href="#wrong">What went wrong</a><a href="#scope">Scope</a>
+</nav>
+
+<h2 id="pipeline">The pipeline</h2>
+<p>A model is imported into a dialect of its own, <code>forge</code>, and rewritten there; from the tiled IR three things leave: the CPU path through upstream MLIR, a simulated NPU, and Triton source for a GPU.</p>
+
+<figure>
+<svg viewBox="0 0 760 400" role="img" aria-label="Pipeline: importers produce forge IR, four passes, then CPU, NPU and GPU paths">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker></defs>
+  <rect class="box" x="10" y="20" width="110" height="46" rx="6"/><text class="t" x="65" y="40" text-anchor="middle">PyTorch model</text><text class="tm" x="65" y="55" text-anchor="middle">or ONNX file</text>
+  <rect class="ours" x="150" y="20" width="110" height="46" rx="6"/><text class="t" x="205" y="40" text-anchor="middle">importer</text><text class="tm" x="205" y="55" text-anchor="middle">torch.export, ONNX</text>
+  <rect class="ours" x="290" y="20" width="130" height="46" rx="6"/><text class="t" x="355" y="40" text-anchor="middle">forge dialect</text><text class="tm" x="355" y="55" text-anchor="middle">matmul add relu conv2d</text>
+  <path class="arrow" d="M120 43 H148" marker-end="url(#ah)"/><path class="arrow" d="M260 43 H288" marker-end="url(#ah)"/>
+  <rect class="ours" x="450" y="14" width="300" height="58" rx="6"/>
+  <text class="t" x="600" y="34" text-anchor="middle">passes: im2col, fuse, tile, memory plan</text>
+  <text class="tm" x="600" y="52" text-anchor="middle">forge.linear + tile sizes + buffer offsets</text>
+  <path class="arrow" d="M420 43 H448" marker-end="url(#ah)"/>
+
+  <path class="arrow" d="M600 72 V94 M600 94 H130 V108 M600 94 H380 V108 M600 94 H640 V108" marker-end="url(#ah)"/>
+
+  <text class="t" x="130" y="128" text-anchor="middle" font-weight="600">CPU</text>
+  <text class="t" x="380" y="128" text-anchor="middle" font-weight="600">simulated NPU</text>
+  <text class="t" x="640" y="128" text-anchor="middle" font-weight="600">GPU</text>
+
+  <rect class="ours" x="30" y="140" width="200" height="34" rx="6"/><text class="t" x="130" y="161" text-anchor="middle">forge → linalg → scf.for tiles</text>
+  <rect class="ours" x="30" y="188" width="200" height="34" rx="6"/><text class="t" x="130" y="209" text-anchor="middle">vectorize (vector.contract)</text>
+  <rect class="ext" x="30" y="236" width="200" height="34" rx="6"/><text class="t" x="130" y="257" text-anchor="middle">bufferize → LLVM → JIT</text>
+  <rect class="box" x="30" y="284" width="200" height="34" rx="6"/><text class="t" x="130" y="305" text-anchor="middle">run, compare with PyTorch</text>
+  <path class="arrow" d="M130 174 V186 M130 222 V234 M130 270 V282" marker-end="url(#ah)"/>
+
+  <rect class="ours" x="280" y="140" width="200" height="34" rx="6"/><text class="t" x="380" y="161" text-anchor="middle">npu dialect (DMA, SRAM, matmul)</text>
+  <rect class="ours" x="280" y="188" width="200" height="34" rx="6"/><text class="t" x="380" y="209" text-anchor="middle">SRAM plan, double buffering</text>
+  <rect class="ours" x="280" y="236" width="200" height="34" rx="6"/><text class="t" x="380" y="257" text-anchor="middle">cycle simulator (C++)</text>
+  <rect class="box" x="280" y="284" width="200" height="34" rx="6"/><text class="t" x="380" y="305" text-anchor="middle">cycles, DMA bytes, SRAM peak</text>
+  <path class="arrow" d="M380 174 V186 M380 222 V234 M380 270 V282" marker-end="url(#ah)"/>
+
+  <rect class="ours" x="540" y="140" width="200" height="34" rx="6"/><text class="t" x="640" y="161" text-anchor="middle">forge-triton (generator)</text>
+  <rect class="ext" x="540" y="188" width="200" height="34" rx="6"/><text class="t" x="640" y="209" text-anchor="middle">Triton → PTX → RTX 4090</text>
+  <rect class="ours" x="540" y="236" width="200" height="34" rx="6"/><text class="t" x="640" y="257" text-anchor="middle">hand-written fused kernel</text>
+  <rect class="ext" x="540" y="284" width="200" height="34" rx="6"/><text class="t" x="640" y="305" text-anchor="middle">vLLM plugin: OPT-1.3B</text>
+  <path class="arrow" d="M640 174 V186" marker-end="url(#ah)"/><path class="arrow" d="M640 270 V282" marker-end="url(#ah)"/>
+
+  <rect class="ours" x="10" y="352" width="14" height="14" rx="3"/><text class="tm" x="30" y="363">written here</text>
+  <rect class="ext" x="120" y="352" width="14" height="14" rx="3"/><text class="tm" x="140" y="363">upstream (MLIR, Triton, vLLM)</text>
+  <text class="tm" x="380" y="385" text-anchor="middle">A paged KV-cache allocator and simulator is a fourth, separate piece (see below).</text>
+</svg>
+<figcaption>Solid blue boxes are code written in this project; dashed are upstream tools it drives. The two GPU paths are separate: the generator does not produce the hand-written kernel.</figcaption>
+</figure>
+
+<h2 id="memory">Memory planning</h2>
+<p>Each intermediate value is alive from the op that makes it to its last reader. Values never alive together can share bytes. The planner assigns every value an offset in one arena, largest first, which is a rectangle-packing problem: time across, address up.</p>
+
+<figure>
+<svg viewBox="0 0 560 270" role="img" aria-label="Four buffers packed into a 12 KiB arena by time and address">
+  <text class="tm" x="46" y="22" text-anchor="end">12 KiB</text><text class="tm" x="46" y="222" text-anchor="end">0</text>
+  <line class="axis" x1="54" y1="18" x2="54" y2="222"/><line class="axis" x1="54" y1="222" x2="540" y2="222"/>
+  <!-- time: op1..return at x = 54 + 96*i ; address scale 200px per 12288 B -->
+  <g>
+    <rect x="54"  y="86"  width="192" height="136" fill="var(--a)" fill-opacity=".35" stroke="var(--a)"/><text class="t" x="150" y="150" text-anchor="middle">weight 1 · 8 KiB</text>
+    <rect x="150" y="18"  width="288" height="68"  fill="var(--b)" fill-opacity=".30" stroke="var(--b)"/><text class="t" x="294" y="56" text-anchor="middle">linear 1 · 4 KiB</text>
+    <rect x="246" y="154" width="192" height="68"  fill="var(--c)" fill-opacity=".30" stroke="var(--c)"/><text class="t" x="342" y="192" text-anchor="middle">weight 2 · 4 KiB</text>
+    <rect x="342" y="137" width="192" height="17"  fill="var(--b)" fill-opacity=".30" stroke="var(--b)"/><text class="tm" x="438" y="149" text-anchor="middle">result · 1 KiB</text>
+  </g>
+  <g class="tm" text-anchor="middle"><text x="102" y="240">op 1</text><text x="198" y="240">op 2</text><text x="294" y="240">op 3</text><text x="390" y="240">op 4</text><text x="486" y="240">return</text></g>
+  <text class="tm" x="290" y="262" text-anchor="middle">time (ops of the demo model) →</text>
+</svg>
+<figcaption>The demo's two-layer MLP. Weight 2 reuses offset 0 once weight 1 is dead. The arena is 12,288 bytes; separate buffers would take 17,408.</figcaption>
+</figure>
+
+<table>
+<tr><th>model</th><th class="n">no reuse (KiB)</th><th class="n">arena (KiB)</th><th class="n">lower bound (KiB)</th><th class="n">program's real peak (KiB)</th></tr>
+<tr><td>mlp-2</td><td class="n">17.0</td><td class="n">12.0</td><td class="n">12.0</td><td class="n">21.3</td></tr>
+<tr><td>mlp-4</td><td class="n">683.2</td><td class="n">320.0</td><td class="n">320.0</td><td class="n">779.9</td></tr>
+<tr><td>convnet-3</td><td class="n">1,131.4</td><td class="n">360.0</td><td class="n">360.0</td><td class="n">1,107.0</td></tr>
+</table>
+<p>The arena equals the lower bound on all four models (three are shown; the fourth is a convnet at batch 2), and each model gives PyTorch's output when replayed with every value at its planned offset in a NaN-filled arena. <b>But the CPU program does not use the plan</b>: LLVM's bufferization frees everything at the end, so the program's real peak is 1.8 to 3.1 times the arena. In a linear model most of the planned bytes are transposed copies of the weights (71 to 86%), a cost no allocator fixes and a folding pass would.</p>
+
+<h2 id="speed">Tiling and vectorization</h2>
+<p>A matmul is cut into tiles chosen from a memory budget; the tile loops become <code>scf.for</code>, then each tile's ops become <code>vector.contract</code>. Each step helped, in the order expected, and the whole is still far from a library:</p>
+
+<table>
+<tr><th>matmul 512³, one thread, Apple M5</th><th class="n">GFLOP/s</th><th style="width:40%"></th></tr>
+<tr><td>untiled loops</td><td class="n">3.4</td><td><div class="bar a" style="width:6.9%"></div></td></tr>
+<tr><td>tiled</td><td class="n">7.0</td><td><div class="bar a" style="width:14.4%"></div></td></tr>
+<tr><td>vectorized (default tile)</td><td class="n">31.4</td><td><div class="bar" style="width:64.5%"></div></td></tr>
+<tr><td>vectorized, 16×16×16 tiles</td><td class="n">48.7</td><td><div class="bar" style="width:100%"></div></td></tr>
+<tr><td>PyTorch (tuned library)</td><td class="n">1,590</td><td><span class="tag">32× longer than the bar above; off the chart</span></td></tr>
+</table>
+<p>That is 14× over untiled and 3% of PyTorch. The default tile picked by the compiler is about 1.5× slower than 16×16×16 on a CPU, because it is sized for GPU shared memory. Fusion barely changes speed (0 to 4%) but cuts the program's peak memory by 10 to 19%.</p>
+
+<h2 id="kv">A paged KV-cache allocator</h2>
+<p>An LLM keeps a key and value per token per layer, and how long a request gets is unknown when it starts. Contiguous allocation reserves for the worst case; paging allocates fixed blocks on demand, as an operating system does for virtual memory. The allocator, scheduler and simulator are C++, tested against an independent Python reference model at every step, and by mutation testing.</p>
+<figure>
+<img src="img/kv-memory-breakdown.svg" alt="Where the KV-cache memory goes for each allocator on two workloads" width="760" height="400" loading="lazy">
+<figcaption>Share of KV memory holding tokens, in the benchmark. Paged: 95%; contiguous: 20 to 50%, even when it knows every length.</figcaption>
+</figure>
+<p>On a ShareGPT-like workload the paged allocator batches 34.3 requests against 7.0 to 18.0, and sustains 2.0× to 6.4× the request rate before latency triples. <b>The simulator charges nothing for the paged attention kernel</b>, which the PagedAttention paper measures 20 to 26% slower, so the real advantage is smaller. It simulates allocation, not a model or a GPU.</p>
+
+<h2 id="npu">A simulated NPU, with INT8</h2>
+<p>An invented accelerator (1 GHz, 3 MiB SRAM, 32 bytes per cycle of DMA, a 32×32 multiply-add array), a dialect for it, a pass that plans its SRAM with the same memory planner, a double-buffering pass that overlaps the next tile's loads with the current tile's compute, and a C++ cycle simulator that equals an independent Python model op for op. A 512³ matmul takes 233,188 cycles with one buffer and 168,748 with two (77.7% of the matrix unit); MLPs from PyTorch run on it with PyTorch's outputs, and an INT8 path is compared with f32 on accuracy, cycles and DMA bytes. The machine is invented, so the numbers are about the compiler, not about a chip.</p>
+
+<h2 id="gpu">A GPU kernel, and vLLM</h2>
+<p>A fused <code>relu(x·Wᵀ + b)</code> Triton kernel, timed on an RTX 4090 with CUDA graphs (to remove launch overhead), rotating weights (to defeat the L2 cache) and ceilings measured on the card, not read from a datasheet.</p>
+<figure>
+<img src="img/gpu-roofline-nvidia-geforce-rtx-4090-f16.svg" alt="Roofline of the eager and fused linear on an RTX 4090 in fp16" width="760" height="460" loading="lazy">
+<figcaption>Eager PyTorch and the fused kernel against the measured roofline, fp16, the layers of a 7B-class model.</figcaption>
+</figure>
+<p>Decode shapes (1 to 64 rows) reach <b>95 to 99% of measured bandwidth</b> and 1.01 to 1.12× of cuBLAS plus a separate ReLU; large shapes are at parity (0.92 to 1.04×). <b>The fusion itself did not pay for itself anywhere.</b> A split-K variant I wrote because I thought decode had too few programs never won: the cause was too few bytes in flight per program, fixed by wider <code>BLOCK_K</code> in the autotuner.</p>
+
+<p>Then the kernel went inside vLLM, replacing OPT-1.3B's <code>fc1 + ReLU</code> through a plugin and a <code>torch.library</code> custom op:</p>
+<figure>
+<img src="img/serving-forgeml-vs-stock.svg" alt="Stock vLLM against the ForgeML op: throughput, time per token and time to first token at three concurrencies" width="920" height="330" loading="lazy">
+<figcaption>Two runs of each (dots), mean (bars), same pod, 200 requests of 128 tokens in and out.</figcaption>
+</figure>
+<p>Output matches stock except at one exact tie (361 of 384 greedy tokens before the first difference). <b>Throughput and per-token latency are equal within noise; there is no speedup.</b> That is expected: single-stream decode is bound by reading weights, which fusion does not change. At 32 streams the time to first token looks 15 to 20% worse in both pairs, and I did not find out why. Last, <code>forge-triton</code> generates a Triton kernel for each tiled linear from the compiler's own IR, with masks only where a tile does not divide a dimension; it matches torch in the Triton interpreter, compiles for the 4090's architecture and passes nine small cases on the card. It has not been timed.</p>
+
+<h2 id="wrong">What went wrong, and what caught it</h2>
+<ul>
+<li><b>The CPU benchmark was measuring a leak.</b> The lowering never freed a buffer, so vectorization at the default tile looked 2.8× worse than small tiles; it is 1.55×. Found while measuring memory for the planner.</li>
+<li><b>TF32.</b> Triton's <code>tl.dot</code> uses TF32 by default on recent GPUs: the f32 matmul was off by 0.016 against torch until it was forced to IEEE precision. Found by the first GPU run.</li>
+<li><b>A wrong hypothesis.</b> I wrote split-K to fix slow decode; a sweep showed it never wins. The result is in the repository, with the sweep, as a negative result.</li>
+<li><b>A flattering baseline.</b> vLLM's prefix cache was on, so repeated prompts were partly served from cache. Seen as a 25% hit rate; the benchmark now turns it off.</li>
+<li><b>Two implementations agreeing and both wrong.</b> The KV scheduler's design could deadlock; the Python reference had the same flaw, so comparing them could not see it. An independent property test (every request finishes or is rejected) did.</li>
+<li><b>Platform-dependent numbers.</b> Two tests that compare floats with stored text passed on the author's Mac and failed on a CI runner by a few last digits; they are skipped on CI with the reason written beside them.</li>
+</ul>
+
+<h2 id="scope">Honest scope</h2>
+<table>
+<tr><th>piece</th><th>state</th><th>checked by</th></tr>
+<tr><td>importers, dialect, passes, CPU path</td><td><span class="tag ok">built</span></td><td>192-run harness against PyTorch; 42 lit tests; pytest; CI on every push</td></tr>
+<tr><td>memory planner</td><td><span class="tag ok">built</span></td><td>lower bound, NaN-arena replay; <span class="tag no">not used by the CPU program</span></td></tr>
+<tr><td>KV-cache allocator</td><td><span class="tag ok">built</span></td><td>reference model, mutation tests; <span class="tag no">a simulation</span></td></tr>
+<tr><td>simulated NPU, INT8</td><td><span class="tag ok">built</span></td><td>simulator equals Python model; <span class="tag no">invented machine</span></td></tr>
+<tr><td>Triton kernel, GPU</td><td><span class="tag ok">built</span></td><td>94 GPU tests, measured roofline; <span class="tag no">never run on Metal</span></td></tr>
+<tr><td>forge-triton generator</td><td><span class="tag ok">built</span></td><td>text, interpreter, PTX, nine small GPU cases; <span class="tag no">not timed</span></td></tr>
+<tr><td>vLLM integration</td><td><span class="tag ok">works</span></td><td>361/384 tokens; <span class="tag no">no speedup, one model</span></td></tr>
+</table>
+<p>Not done: dynamic shapes, attention, softmax and normalization in the compiler; folding weight transposes; wiring the memory plan into the CPU lowering; Metal runs (blocked upstream); a profile of the vLLM time-to-first-token effect; timing the generated kernels at realistic sizes.</p>
+
+<h2>Run it</h2>
+<p>An Apple Silicon Mac with Homebrew: <code>just configure &amp;&amp; just build</code>, then <code>just demo</code> for the whole pipeline on a small model, one stage at a time, ending in a comparison with PyTorch. The GPU parts need a CUDA GPU. Every number on this page comes from a file in <code>docs/data</code> and is reproduced by a command in the README.</p>
+
+<footer>
+Documents: <a href="../README.md">README</a> · <a href="writeup.md">memory and speed</a> · <a href="kv-cache-writeup.md">KV cache</a> · <a href="npu-benchmark.md">NPU</a> · <a href="gpu-benchmark.md">GPU kernel</a> · <a href="serving-writeup.md">vLLM</a> · <a href="triton-codegen.md">Triton generator</a>
+</footer>
+
+</main>
+</body>
+</html>
