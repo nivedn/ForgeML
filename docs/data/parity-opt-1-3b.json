@@ -1,0 +1,10 @@
+{
+ "model": "facebook/opt-1.3b", "dtype": "float16", "max_tokens": 48, "prompts": 8, "decoding": "greedy",
+ "tokens_before_first_difference": 361, "tokens_total": 384,
+ "differences": [
+  {"prompt": "Once upon a time, in a small village by the sea,", "token": 25,
+   "stock_token_id": 313, "forgeml_token_id": 1623,
+   "stock_margin_nats": 0.0, "forgeml_margin_nats": 0.0078125}
+ ],
+ "control_stock_vs_stock": "384/384, identical"
+}

@@ -1,6 +1,6 @@
 # The serving baseline: vLLM on one GPU (T51)
 
-What M8 compares against: **OPT-1.3B in fp16, served by stock vLLM, on one RTX 4090** (secure cloud, RunPod). T54 runs the same script with the ForgeML op in place of OPT's `fc1 -> ReLU` and compares. This note is the baseline only; it says nothing yet about ForgeML.
+What M8 compares against: **OPT-1.3B in fp16, served by stock vLLM, on one RTX 4090** (secure cloud, RunPod). T54 runs the same script with the ForgeML op in place of OPT's `fc1 -> ReLU` and compares. The comparison itself, run on one pod with repeats, is in [serving-forgeml.md](serving-forgeml.md); this note is the baseline alone, on an earlier pod (24 GB 4090), so its numbers differ by a few percent from the same-pod stock runs there.
 
 ## Setup
 
