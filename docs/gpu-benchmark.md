@@ -4,7 +4,7 @@
 
 ## What was checked
 
-- **Correctness (T48, CUDA).** 53 tests pass on the 4090: both T45 and T46 kernels against torch on shapes that do not divide the tile, every tile shape, the autotuned path, half precision, and the pure-Python benchmark model. The Metal half of T48 is not done: the Mac has no Metal Toolchain installed yet.
+- **Correctness (T48, CUDA).** 53 tests pass on the 4090: both T45 and T46 kernels against torch on shapes that do not divide the tile, every tile shape, the autotuned path, half precision, and the pure-Python benchmark model. **The Metal half of T48 (and of T45) is blocked, not done:** with Xcode 27.2 and its Metal Toolchain installed, triton-msl 0.3.0 refuses to compile (it rejects the `metal` binary's load command `0x27`, then an ambiguous rpath provider). I did not weaken its checks. Nothing in this document was measured on Metal.
 - **A bug the GPU found.** `tl.dot` on an fp32 matmul uses TF32 by default on Ampere and newer (10-bit mantissa), so the T45 matmul was off by 0.016 against torch. It now passes `input_precision="ieee"`, like the fused kernel's `IEEE` mode. The Mac could not have shown this.
 - **Timing.** CUDA graphs: `inner` calls recorded once and replayed, so Python launch cost (about 60 us per call for Triton's autotuned launcher, 10 to 15 us per op for torch) is out of the number. A first run without graphs said "fused is 2.3x slower at M=1"; most of that was launch cost. The weight is also cycled through enough copies (192 MiB in all) that none is in the 4090's 72 MB L2 cache when it comes round again: without that, the first fp16 table showed eager reading a 33 MB weight at 1.8 TB/s, twice the card's DRAM bandwidth.
 - **Ceilings are measured**, not read off the datasheet: bandwidth from a 256 MiB copy (916 GB/s), FLOP/s from a 4096³ cuBLAS matmul (159 TFLOP/s fp16, 57.7 fp32). "Of roof" is attained over the bound of that row; a few rows read 100 to 101% because the 4096³ matmul is not the very best any shape can do.
@@ -53,5 +53,5 @@ fp32 is 0.33x to 0.66x: the kernel runs the dot in full IEEE precision on the CU
 ## What this means for the rest of M7 and M8
 
 - `FusedLinear` is safe to plug into vLLM in fp16 for prefill-sized batches (M >= 512): same speed, one kernel fewer. For decode it is **slower** than cuBLAS today, so M8's baseline-against-patched comparison would show a regression until split-K (or another config) is added. I would rather measure that than assume it.
-- Not done: the Mac/Metal run (needs the Metal Toolchain), bf16, a hardware byte counter (Nsight Compute), the generated-kernel stretch (T47).
+- Not done: the Mac/Metal run (blocked upstream, above), bf16, a hardware byte counter (Nsight Compute), the generated-kernel stretch (T47).
 - Reproduce: `just gpu-bench --dtype f16` on a CUDA machine; the data is in [`docs/data/gpu-nvidia-geforce-rtx-4090-f16.json`](data/gpu-nvidia-geforce-rtx-4090-f16.json) and the `f32` file beside it.

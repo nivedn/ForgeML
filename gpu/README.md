@@ -12,7 +12,11 @@ Triton and its Metal backend are heavy, and Metal's is an alpha.
 | `tests/` | against torch; `test_bench_model.py` needs no GPU |
 
 **Status:** run on an NVIDIA RTX 4090 (tests: 53 pass; benchmark: [docs/gpu-benchmark.md](../docs/gpu-benchmark.md)).
-Not yet run on Metal: that needs the Metal Toolchain of Xcode (`xcodebuild -downloadComponent MetalToolchain`).
+**Metal: blocked.** Not run on Metal. With Xcode 27.2 and its Metal Toolchain installed, triton-msl 0.3.0
+refuses to compile: its toolchain fingerprint rejects the `metal` binary's load command `0x27`
+(`LC_DYLD_ENVIRONMENT`), and, past that, an "ambiguous native rpath dependency provider"
+(`CoreAIDelegatesXcode`). I did not weaken either check. Tried 2026-12-02 on macOS 26.7.3; an Xcode that
+triton-msl 0.3.0 supports, or a newer triton-msl, would unblock it.
 
 ## Environment
 
@@ -30,8 +34,8 @@ uv pip install --python .venv/bin/python \
 ```
 
 On a CUDA machine, `pip install torch triton` is enough. On the Mac, Xcode with its Metal
-Toolchain is needed (`xcodebuild -downloadComponent MetalToolchain`, after `xcodebuild -runFirstLaunch`):
-without it `xcrun metal` fails and Triton finds "0 active drivers".
+Toolchain is needed (`xcodebuild -runFirstLaunch`, then `xcodebuild -downloadComponent MetalToolchain`):
+without it Triton finds "0 active drivers". Even with it, see the Metal note under Status.
 
 ## Run
 
