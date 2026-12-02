@@ -42,7 +42,7 @@ def plain(x, w, b, relu, tile, warps, stages):
     bm, bn, bk = tile
     y = torch.empty((m, n), device=x.device, dtype=x.dtype)
     _fused_linear_kernel[(triton.cdiv(m, bm), triton.cdiv(n, bn))](
-        x, w, b, y, m, n, k, x.stride(0), x.stride(1), w.stride(0), w.stride(1),
+        x, w, b, y, m, n, k, triton.next_power_of_2(m), x.stride(0), x.stride(1), w.stride(0), w.stride(1),
         y.stride(0), y.stride(1), HAS_BIAS=True, RELU=relu, IEEE=x.dtype == torch.float32,
         BLOCK_M=bm, BLOCK_N=bn, BLOCK_K=bk, num_warps=warps, num_stages=stages,
     )  # fmt: skip

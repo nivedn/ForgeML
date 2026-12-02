@@ -40,7 +40,7 @@ def configs() -> list[triton.Config]:
 
 @triton.jit
 def _fused_linear_kernel(
-    x_ptr, w_ptr, b_ptr, y_ptr, M, N, K,
+    x_ptr, w_ptr, b_ptr, y_ptr, M, N, K, M_BUCKET,
     stride_xm, stride_xk, stride_wn, stride_wk, stride_ym, stride_yn,
     HAS_BIAS: tl.constexpr, RELU: tl.constexpr, IEEE: tl.constexpr,
     BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
@@ -80,7 +80,10 @@ def _fused_linear_kernel(
 
 # The same kernel under the autotuner: it times each config the first time it sees a new
 # (M, N, K) and remembers the winner. `fused_linear(..., config=...)` skips it.
-_autotuned = triton.autotune(configs=configs(), key=["M", "N", "K"])(
+# M_BUCKET (M rounded up to a power of two, passed for this and nothing else) is in the key in place
+# of M: a server calls with a different M at every step, and a tuning of 13 configs for each would
+# stall it. All the M of a bucket share the config tuned for the first of them.
+_autotuned = triton.autotune(configs=configs(), key=["M_BUCKET", "N", "K"])(
     _fused_linear_kernel
 )
 
@@ -113,7 +116,7 @@ def fused_linear(
         "IEEE": x.dtype == torch.float32,
     }
     args = (
-        x2, weight, bias if bias is not None else y, y, m, n, k,
+        x2, weight, bias if bias is not None else y, y, m, n, k, triton.next_power_of_2(m),
         x2.stride(0), x2.stride(1), weight.stride(0), weight.stride(1), y.stride(0), y.stride(1),
     )  # fmt: skip
     if config is None:

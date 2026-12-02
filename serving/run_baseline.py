@@ -13,6 +13,7 @@ is `fc1 -> ReLU -> fc2`, the op T52 replaces.
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -68,6 +69,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--concurrencies", type=int, nargs="+", default=[1, 8, 32])
     p.add_argument("--max-model-len", type=int, default=1024)
     args = p.parse_args(argv)
+    args.label = args.label or ("forgeml" if args.forgeml else "baseline")
+    env = dict(os.environ)
+    if args.forgeml:
+        # vLLM caches compiled graphs by config and model source, not by what a plugin patched in:
+        # a shared cache could hand the ForgeML run the baseline's graph. A cache of its own.
+        env["FORGEML_OP"] = "1"
+        env["VLLM_CACHE_ROOT"] = str(Path.home() / ".cache" / "vllm-forgeml")
 
     url = f"http://127.0.0.1:{args.port}"
     out_dir = ROOT / "docs" / "data"
@@ -77,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
          "--max-model-len", str(args.max_model_len), "--seed", "0",
          # the same prompts are sent at every concurrency: a prefix cache would serve the later runs
          "--no-enable-prefix-caching"],
+        env=env,
     )  # fmt: skip
     runs = []
     try:
@@ -101,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         server.wait(timeout=60)
 
     data = {
-        "label": args.label, "model": args.model, "dtype": "float16",
+        "label": args.label, "forgeml": args.forgeml, "model": args.model, "dtype": "float16",
         "input_len": args.input_len, "output_len": args.output_len, "num_prompts": args.num_prompts,
         **versions(), "runs": runs,
     }  # fmt: skip

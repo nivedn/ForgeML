@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forgeml-vllm"
+version = "0.1.0"
+description = "vLLM plugin: run OPT's fc1 + ReLU as ForgeML's fused Triton kernel (T52)"
+requires-python = ">=3.10"
+dependencies = []
+
+# vLLM loads every `vllm.general_plugins` entry point in each of its processes, the engine's too.
+[project.entry-points."vllm.general_plugins"]
+forgeml = "forgeml_vllm:register"
