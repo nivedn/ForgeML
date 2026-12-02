@@ -43,8 +43,6 @@ Blue is the `forge` dialect, which this repository defines. The importer and eve
 | Continuous integration (T62) | written: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs what `just check` runs, on macOS arm64, for every push and pull request | green on GitHub's macOS arm64 runner (first green run 2026-12-02, about 12 minutes cold); `just check` also passes locally | the GPU, vLLM and Triton numeric tests (they need a CUDA GPU) and the benchmarks are not in CI; two tests that compare trained or float32 results with stored text are skipped on CI, because their last digits depend on the CPU |
 | Portfolio (M9) | in progress: this status table, CI | | case study page, resume bullets, mock interviews; the demo video and blog posts are stretch |
 
-Study notes (ONNX, MLIR passes, PagedAttention, vLLM) are deliberately not in the repository: they are the author's own to write.
-
 ## Try it
 
 You need an Apple Silicon Mac with [Homebrew](https://brew.sh). Other platforms are untried: the build recipe is in [docs/toolchain.md](docs/toolchain.md) and the runner loads `.dylib` files.
