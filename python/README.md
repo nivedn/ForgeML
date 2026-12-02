@@ -4,7 +4,7 @@ Turns a PyTorch model into ForgeML's own IR, written as `forge`-dialect MLIR tex
 
 It traces the model with `torch.export`, walks the resulting ATen graph one node at a time, and emits one or more `forge.*` lines per node. Anything it does not recognise raises an error instead of being guessed at.
 
-**Status: Phase 2, with a runner (T33).** The IR has the right structure, types and shapes, and carries the model's real weights. Its output parses in `forge-opt`, which also verifies shapes. See [Weights](#weights) and [Known limits](#known-limits).
+**Status: built for the v1 operator set** (PyTorch and ONNX front ends, real weights, a runner, T33). The IR has the right structure, types and shapes, and carries the model's real weights. Its output parses in `forge-opt`, which also verifies shapes. See [Weights](#weights) and [Known limits](#known-limits).
 
 ## Quick start
 

@@ -2,7 +2,7 @@
 
 A small neural-network compiler built on MLIR, written to learn how one works. It takes a PyTorch model (or an ONNX file), turns it into its own `forge` dialect, plans memory, picks tiles, lowers it through upstream MLIR to LLVM, runs it on the CPU, and checks the numbers against PyTorch.
 
-It is a learning project, not a framework. It handles a few operators (`Linear`, `Conv2d`, `ReLU`), `float32` and static shapes, and it runs at 3 to 25% of the speed of PyTorch's own CPU kernels. What it does, it does end to end, and every claim below is checked by a test or a command you can run.
+It is a learning project, not a framework. The compiler handles a few operators (`Linear`, `Conv2d`, `ReLU`), `float32` and static shapes, and its CPU code runs at 3 to 25% of the speed of PyTorch's own CPU kernels. Around it sit three smaller pieces built on the same IR or the same ideas: a simulated NPU (with INT8), a paged KV-cache allocator, and, for GPUs, Triton kernels (hand-written and validated on an RTX 4090, put inside vLLM, and generated from tiled forge IR). What each does, it does end to end, and every claim below is checked by a test or a command you can run; the [status table](#status-built-and-not) says which parts are built, how each was checked, and what is not done.
 
 ## The pipeline
 
@@ -23,7 +23,24 @@ flowchart TD
     class D,E,F,G,H upstream
 ```
 
-Blue is the `forge` dialect, which this repository defines. The importer and every pass from `forge-pipeline` to `forge-vectorize` are written here (the last two call MLIR's own tiling and vectorization utilities); bufferization, the lowering to LLVM and the JIT are upstream.
+Blue is the `forge` dialect, which this repository defines. The importer and every pass from `forge-pipeline` to `forge-vectorize` are written here (the last two call MLIR's own tiling and vectorization utilities); bufferization, the lowering to LLVM and the JIT are upstream. Two other paths leave the fused, tiled `forge` IR: `--forge-npu-pipeline` lowers it to the simulated NPU's `npu` dialect, and `forge-triton` writes Triton kernels from it for a GPU.
+
+## Status: built, and not
+
+| area | state | checked by | not done |
+|---|---|---|---|
+| PyTorch and ONNX importers | built | pytest; 192 runs of the correctness harness against PyTorch eager | operators beyond `Linear`, `Conv2d`, `ReLU`, `matmul`, `add`, `transpose`; several inputs; dtypes other than `float32`; dynamic shapes |
+| `forge` dialect and passes (im2col, fuse, tile, memory plan) | built | lit tests on the IR of every pass (42 files), unit tests of the standalone planner and tile chooser | fusion beyond matmul + add + relu |
+| CPU path: lowering, tiling loops, vectorization, JIT | built | the harness above; a latency table | 3 to 25% of PyTorch's speed; partial tiles compile slowly; the memory plan is not used by the CPU program |
+| Memory planner | built (standalone C++ and an MLIR pass) | arena equals the lower bound on all four models; replay in a NaN-filled arena | not wired into the CPU lowering |
+| Paged KV-cache allocator and simulator | built | an independent Python reference model compared step by step; mutation testing | a **simulation**: no model, no kernel, no GPU; no swapping or prefix cache |
+| Simulated NPU, with INT8 | built (dialect, SRAM planning, double buffering, simulator) | the C++ simulator equals a Python model op for op; outputs against PyTorch | the machine is invented; only matmul, add, relu, conv by im2col |
+| Hand-written Triton fused linear | built; run on an RTX 4090 | 94 tests on the GPU; a benchmark with measured ceilings | **Metal never ran** (triton-msl 0.3.0 against Xcode 27.2); one GPU; fp16 and fp32 only |
+| `forge-triton`: Triton source from tiled IR (T47) | built | text tests, the CPU interpreter, a PTX compile for sm_89, nine small cases on the 4090 | no timing, nothing at realistic sizes, no autotune; `linear` and `matmul` only |
+| The op inside vLLM (OPT-1.3B) | built; serves correctly | 361 of 384 greedy tokens match (the one difference is an exact tie); two serving runs of each configuration | **no speedup**: equal within noise, and a time-to-first-token that looks 15 to 20% worse at 32 streams, unexplained; one model, no profile |
+| Portfolio (M9) | in progress: this status table | | case study page, CI, resume bullets, mock interviews; the demo video and blog posts are stretch |
+
+Study notes (ONNX, MLIR passes, PagedAttention, vLLM) are deliberately not in the repository: they are the author's own to write.
 
 ## Try it
 
@@ -32,7 +49,7 @@ You need an Apple Silicon Mac with [Homebrew](https://brew.sh). Other platforms 
 ```bash
 brew install cmake ninja ccache llvm just uv
 just configure      # once: configure the C++ build
-just build          # builds forge-opt, forge-bench and forge-npu-sim
+just build          # builds forge-opt, forge-bench, forge-npu-sim and forge-triton
 cd python && uv sync && cd ..
 just demo           # the whole pipeline on a small model, one stage at a time
 ```
@@ -80,6 +97,12 @@ Your own model: `uv run forge-run model.py --input-shape 1,40 --check` (a `.py` 
 
 **A paged KV-cache allocator beats contiguous allocation, in a simulator.** `just kvbench`: on a ShareGPT-like workload the paged allocator keeps 95% of the KV-cache memory holding tokens (contiguous allocation: 20% to 50%), batches 34.3 requests against 7.0 to 18.0, and sustains 2.0x to 6.4x the request rate before latency triples. The simulator charges nothing for the paged attention kernel, which the paper measures 20% to 26% slower, so the real advantage is smaller. Tables, charts and every caveat in [docs/kv-cache-benchmark.md](docs/kv-cache-benchmark.md).
 
+**A fused Triton kernel, validated on a GPU: at the memory roof for decode, level with cuBLAS elsewhere.** `just gpu-bench` (RTX 4090, fp16, the layers of a 7B-class model, ceilings measured on the card): at 1 to 64 rows the kernel reaches 95% to 99% of the measured bandwidth and is 1.01x to 1.12x of cuBLAS plus a separate ReLU; at 512 to 2048 rows it is 0.92x to 1.04x, at 88% to 102% of the measured matmul ceiling. The fusion itself did not pay for itself anywhere (the bytes it saves are not the limit), and a split-K variant written to fix decode never won. Not run on Metal. [docs/gpu-benchmark.md](docs/gpu-benchmark.md)
+
+**That kernel inside vLLM works, and does not help.** A vLLM plugin runs OPT-1.3B's `fc1` + ReLU as the fused kernel. Output matches stock vLLM except at one exact tie (361 of 384 greedy tokens before the first difference). Served on one 4090, two runs of each: throughput and time per token equal stock within noise (the repeat spread is 2% to 8%); at 32 concurrent requests the time to the first token looks 15% to 20% worse, and I did not find out why. The result is expected: single-stream decode is bound by reading the weights, which fusion does not change. [docs/serving-writeup.md](docs/serving-writeup.md)
+
+**Triton source from tiled forge IR.** `forge-opt model.mlir --forge-fuse --forge-tile | forge-triton -` writes one kernel per tiled linear or matmul, with masks only where the tile does not divide a dimension and the bias and ReLU after the K loop. It matches torch in Triton's interpreter, lowers to PTX, and passes nine small cases on the 4090. It was not timed. [docs/triton-codegen.md](docs/triton-codegen.md)
+
 **Faster with each step, and still far from a library.** `just bench` (single thread, Apple M5, GFLOP/s):
 
 | | untiled | tiled | vectorized | vectorized, small tiles | PyTorch |
@@ -104,6 +127,7 @@ Only the kernel is timed, and a time is reported only after the same code's resu
 | `--convert-forge-to-linalg` | a dialect conversion to `linalg`, `tensor`, `arith` | [docs/lowering-design.md](docs/lowering-design.md) |
 | `--forge-apply-tiling` | tile sizes become `scf.for` loops over `tensor.extract_slice`s | [docs/tiling-design.md](docs/tiling-design.md) |
 | `--forge-vectorize` | the ops of a tile become `vector.contract`, masked for partial tiles | [docs/tiling-design.md](docs/tiling-design.md) |
+| `forge-triton` (a separate tool, reads tiled IR) | one Triton kernel per tiled `forge.linear` / `forge.matmul`, specialised to its shape and tile, written as a Python module (T47) | [docs/triton-codegen.md](docs/triton-codegen.md) |
 | `--npu-verify-sram` | checks that the SRAM buffers of an `npu` program fit and do not overlap (no part of the pipeline yet) | [docs/npu-design.md](docs/npu-design.md) |
 | `--npu-plan-sram` | gives the SRAM buffers of an `npu` program offsets with the memory planner, and fails over 3 MiB (no part of the pipeline yet) | [docs/npu-design.md](docs/npu-design.md) |
 | `--npu-double-buffer` | moves each step's loads (and the next tile's accumulator) ahead of the previous matmul, so the planner gives them their own addresses; in `--forge-npu-pipeline` | [docs/npu-design.md](docs/npu-design.md) |
@@ -149,6 +173,9 @@ Separate buffers would be 17,408 bytes; the arena is 12,288. The second weight r
 | `just verify` | the correctness harness: 192 runs against PyTorch |
 | `just memory` | peak memory: the planner's numbers and the program's measured heap, with and without fusion |
 | `just bench` | kernel latency on the CPU (a few minutes) |
+| `just gpu-test`, `just gpu-bench` | the Triton kernels: tests, and eager PyTorch against the fused kernel (needs `gpu/.venv` and a GPU; [gpu/README.md](gpu/README.md)) |
+| `just gpu-codegen` | the generated Triton kernels run against torch (CPU interpreter without a GPU) |
+| `python serving/run_baseline.py [--forgeml]` | the vLLM serving benchmark, stock or with the ForgeML op (needs vLLM and a CUDA GPU; [docs/serving-writeup.md](docs/serving-writeup.md)) |
 | `uv run forge-run MODEL` | compile and run your own model (`--opt-level`, `--emit forge\|linalg\|llvm`, `--check`) |
 | `build/bin/forge-opt model.mlir --forge-pipeline ...` | the compiler driver, for IR in and IR out |
 
@@ -162,9 +189,12 @@ lib/Npu/                    its verifiers, the SRAM passes, and the lowering fro
 tools/forge-opt/            the compiler driver (mlir-opt style)
 tools/forge-bench/          C++ timer on MLIR's ExecutionEngine (kernel time only)
 tools/forge-npu-sim/        runs an npu program on the simulated NPU: outputs, cycles, DMA bytes (T72)
+tools/forge-triton/         Triton source from tiled forge IR (T47)
 standalone/memory_planner/  the planner and tile chooser as plain C++, with their own tests
 standalone/npu_sim/         the cost model and scoreboard of the simulated NPU as plain C++ (T72)
 standalone/kv_cache/        the KV-cache allocators, scheduler and simulator (T39 to T42)
+gpu/                        the Triton kernels, their tests and the GPU benchmark (own Python environment)
+serving/                    the vLLM baseline script, the ForgeML plugin, the parity check and the chart
 python/                     importers (PyTorch, ONNX), runner, demo, verify and benchmark harnesses
 test/Forge/                 lit tests: FileCheck on the IR of every pass
 docs/                       design notes, one per area, and the benchmark
@@ -180,10 +210,12 @@ Read these before trusting a number.
 - **Weights are transposed at run time.** `nn.Linear` stores `[out, in]`, and the transpose of a constant is not folded yet.
 - **The memory plan is not used by the CPU path** (see above): the program frees every buffer at the end of the function, not after its last use. The planner has no notion of parallelism.
 - **The KV-cache work is a simulation.** It models allocation and scheduling, not a model, a kernel or a GPU: the allocator is tested and compared with a reference model, but nothing here serves a request.
-- **CPU, one thread, macOS arm64** only. No GPU, no NPU, no dynamic shapes, no quantization. Those are the next milestones; this repository stops at the CPU.
+- **The compiler runs on the CPU:** one thread, macOS arm64. There are no dynamic shapes, and no attention, softmax or normalization. INT8 exists only on the simulated NPU path. The NPU is simulated: its numbers describe an invented machine.
+- **The GPU work is beside the compiler, not produced by it.** The hand-written Triton kernel and the vLLM plugin do not go through `forge-opt`; `forge-triton` is the one link, for two op kinds and small sizes. It ran on Linux with CUDA, on rented RTX 4090s, and **never on Metal** (blocked upstream, see [gpu/README.md](gpu/README.md)).
+- **The vLLM result is one model, one GPU, fp16, two runs per cell.** It shows the op works there and is not faster; it does not show why the time to first token is worse at 32 streams, and no profile was taken.
 - **Output precision:** the runner prints results with about seven digits, so the correctness tolerance is `1e-4`.
-- **One machine** was used for every number.
+- **Machines:** the CPU numbers are from one Apple M5. The GPU numbers are from rented RTX 4090s (two different hosts, whose stock vLLM results differ by a few percent); compare a GPU number only with one from the same page.
 
 ## Documentation
 
-[docs/toolchain.md](docs/toolchain.md) the build and the versions · [docs/pipeline.md](docs/pipeline.md) the passes and their order · [docs/memory-planner-design.md](docs/memory-planner-design.md) · [docs/tiling-design.md](docs/tiling-design.md) tiles, loops, vectors, and where they are slow · [docs/lowering-design.md](docs/lowering-design.md) forge to linalg to LLVM · [docs/benchmark.md](docs/benchmark.md) · [docs/writeup.md](docs/writeup.md) memory and speed, what each optimization buys · [docs/kv-cache-design.md](docs/kv-cache-design.md) the design of the KV-cache allocator, scheduler and simulator · [docs/kv-cache-benchmark.md](docs/kv-cache-benchmark.md) paged against contiguous allocation · [docs/kv-cache-writeup.md](docs/kv-cache-writeup.md) the KV-cache milestone in one page: results, limits, what went wrong · [docs/serving-writeup.md](docs/serving-writeup.md) the fused op inside vLLM in one page: it serves OPT-1.3B correctly and is not faster · [docs/triton-codegen.md](docs/triton-codegen.md) `forge-triton`: Triton kernels generated from tiled forge IR · [python/README.md](python/README.md) the importers and the command-line tools. · [docs/npu-design.md](docs/npu-design.md) the simulated NPU: design, cost model, and what each task built · [docs/npu-benchmark.md](docs/npu-benchmark.md) the simulated NPU measured: roofline and models, with the caveat that the machine is invented · [docs/npu-int8.md](docs/npu-int8.md) int8 against f32 on it
+[docs/toolchain.md](docs/toolchain.md) the build and the versions · [docs/pipeline.md](docs/pipeline.md) the passes and their order · [docs/memory-planner-design.md](docs/memory-planner-design.md) · [docs/tiling-design.md](docs/tiling-design.md) tiles, loops, vectors, and where they are slow · [docs/lowering-design.md](docs/lowering-design.md) forge to linalg to LLVM · [docs/benchmark.md](docs/benchmark.md) · [docs/writeup.md](docs/writeup.md) memory and speed, what each optimization buys · [docs/kv-cache-design.md](docs/kv-cache-design.md) the design of the KV-cache allocator, scheduler and simulator · [docs/kv-cache-benchmark.md](docs/kv-cache-benchmark.md) paged against contiguous allocation · [docs/kv-cache-writeup.md](docs/kv-cache-writeup.md) the KV-cache milestone in one page: results, limits, what went wrong · [docs/gpu-benchmark.md](docs/gpu-benchmark.md) the fused Triton kernel on an RTX 4090 · [docs/serving-baseline.md](docs/serving-baseline.md) and [docs/serving-forgeml.md](docs/serving-forgeml.md) vLLM serving, stock and with the op · [docs/serving-writeup.md](docs/serving-writeup.md) the fused op inside vLLM in one page: it serves OPT-1.3B correctly and is not faster · [docs/triton-codegen.md](docs/triton-codegen.md) `forge-triton`: Triton kernels generated from tiled forge IR · [python/README.md](python/README.md) the importers and the command-line tools. · [docs/npu-design.md](docs/npu-design.md) the simulated NPU: design, cost model, and what each task built · [docs/npu-benchmark.md](docs/npu-benchmark.md) the simulated NPU measured: roofline and models, with the caveat that the machine is invented · [docs/npu-int8.md](docs/npu-int8.md) int8 against f32 on it

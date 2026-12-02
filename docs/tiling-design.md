@@ -1,6 +1,6 @@
 # Tiling pass: design note (T28)
 
-**Status: design, agreed to go ahead on 2026-12-01. Nothing here is implemented yet.** The first draft of this note was checked against how GPU matmul kernels are really tiled, and decisions D2, D3 and D4 were revised because of that (see "What changed after the real-world check"). Implementation is T28 (the algorithm, then the pass) and T29 (tests and invariants).
+**Status: implemented.** Designed and agreed on 2026-12-01; built as T28 and T29 (the tile algorithm and the `--forge-tile` pass), T63 (loops: `--forge-apply-tiling`) and T64 (vectors: `--forge-vectorize`); see "Applying the tile" and "Vectorizing the tile" below. The tile sizes feed the Triton generator `forge-triton` too ([triton-codegen.md](triton-codegen.md), T47). The first draft of this note was checked against how GPU matmul kernels are really tiled, and decisions D2, D3 and D4 were revised because of that (see "What changed after the real-world check"). The text below is the design as agreed; the worked examples are reproduced by unit tests (T29).
 
 ## What problem this solves
 

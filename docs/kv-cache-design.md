@@ -1,6 +1,6 @@
 # KV-cache manager: design (T38)
 
-The design of the paged KV-cache allocator that milestone M6 builds (T39 to T42). The results and their limits are summarized in [kv-cache-writeup.md](kv-cache-writeup.md): a block table, a free list, preemption, fragmentation metrics, and the simulator that compares it with contiguous allocation. No C++ exists yet. What does exist is an **executable reference model** of everything below, in [`python/tests/kv_reference.py`](../python/tests/kv_reference.py), with its tests in [`test_kv_design.py`](../python/tests/test_kv_design.py). Every table in this document is produced by that code, and a test checks each row, so the numbers cannot drift. The C++ implementation will be tested against it.
+The design of the paged KV-cache allocator that milestone M6 builds (T39 to T42). The results and their limits are summarized in [kv-cache-writeup.md](kv-cache-writeup.md): a block table, a free list, preemption, fragmentation metrics, and the simulator that compares it with contiguous allocation. The C++ allocator, scheduler and simulator exist (`standalone/kv_cache/`, T39 to T41). This note began as the design and has an **executable reference model** of everything below, in [`python/tests/kv_reference.py`](../python/tests/kv_reference.py), with its tests in [`test_kv_design.py`](../python/tests/test_kv_design.py). Every table in this document is produced by that code, and a test checks each row, so the numbers cannot drift. The C++ implementation is tested against it, step by step.
 
 ## Where the facts come from
 

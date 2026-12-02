@@ -53,18 +53,13 @@ every claim in a write-up must say so.
 
 ## On a rented GPU (T44, T48, T49)
 
-`remote/` has the two scripts of the workflow; neither has been run yet. Make the machine from a
-provider's PyTorch template, then:
-
-```bash
-export REMOTE=root@<host> PORT=<ssh port>        # from the provider's "connect" panel
-gpu/remote/sync.sh                               # copies gpu/ to ~/ForgeML/gpu there
-ssh -p $PORT $REMOTE 'bash ForgeML/gpu/remote/setup.sh'      # once: venv, CUDA torch, Triton
-ssh -p $PORT $REMOTE 'cd ForgeML/gpu && .venv/bin/python -m pytest -q'
-ssh -p $PORT $REMOTE 'cd ForgeML/gpu && .venv/bin/python -m bench.run_linear --profile'
-gpu/remote/sync.sh fetch                         # the data and charts come back to docs/
-```
+The runs of this milestone were done on rented RTX 4090s (RunPod, secure cloud, about $0.89 an hour),
+and not with the scripts in `remote/`: those (`sync.sh`, `setup.sh`) were written first and **never
+run**. What was done instead: create the pod from the provider's PyTorch image, `git clone` this
+repository on it, run the tests and the benchmark over the provider's command channel, and copy the
+results back as small checksummed JSON, verified before they were written to `docs/data`. Two lessons:
+copy text through git or a checksum, never by pasting encoded data, and a stopped pod often cannot be
+restarted (its host may have no free GPU), so make a new one. `remote/` may still work; it is untested.
 
 Stop or delete the machine when the session ends: it bills while it exists. Keep the account on
 prepaid credit, so the balance is the cap. Nothing in this repo holds a key or a password.
-

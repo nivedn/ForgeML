@@ -1,6 +1,6 @@
 # Memory planner: design note (T15)
 
-**Status: design only. Nothing here is implemented.** Decisions D1 to D4 were confirmed on 2026-11-14; each one says what it rules out. Implementation is T16 to T20 (standalone C++), then T21 to T23 (MLIR port).
+**Status: implemented.** Decisions D1 to D4 were confirmed on 2026-11-14; each one says what it rules out. Built as T16 to T20 (standalone C++: liveness, allocator, checks, benchmark) and T21 to T23 (the MLIR analysis and the `--forge-memory-plan` pass). The CPU path does not use the plan yet (see the README's limits).
 
 ## What problem this solves
 
