@@ -1,0 +1,63 @@
+# T62: every push and pull request runs what `just check` runs locally: the C++ build, the standalone
+# C++ tests, ruff, mypy, pytest and the lit tests. macOS arm64 only, like the project (docs/toolchain.md).
+#
+# Not run here: the GPU kernels and the vLLM work (they need a CUDA GPU; gpu/README.md), and the
+# benchmarks. The lit tests of forge-triton's text output do run; its numeric tests (gpu/tests) do not.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15 # Apple Silicon
+    timeout-minutes: 90
+    env:
+      # the project's pinned major version of LLVM and MLIR; Homebrew's plain `llvm` moves on
+      LLVM_FORMULA: llvm@23
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain
+        run: |
+          brew install cmake ninja ccache just uv "$LLVM_FORMULA"
+          echo "LLVM_PREFIX=$(brew --prefix "$LLVM_FORMULA")" >> "$GITHUB_ENV"
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
+
+      - name: Python environment
+        run: cd python && uv sync
+
+      - name: Configure
+        run: just configure
+
+      - name: Build (forge-opt and the tools)
+        run: just build
+
+      - name: KV-cache C++ tests
+        run: just kvcache
+
+      - name: Lint (ruff, ruff format, mypy)
+        run: just lint
+
+      - name: pytest
+        run: just pytest
+
+      - name: lit (FileCheck on the IR of every pass)
+        run: just lit
+
+      - name: Memory planner and tile chooser C++ tests
+        run: just planner
+
+      - name: NPU simulator C++ tests
+        run: just npusim

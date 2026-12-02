@@ -38,7 +38,8 @@ Blue is the `forge` dialect, which this repository defines. The importer and eve
 | Hand-written Triton fused linear | built; run on an RTX 4090 | 94 tests on the GPU; a benchmark with measured ceilings | **Metal never ran** (triton-msl 0.3.0 against Xcode 27.2); one GPU; fp16 and fp32 only |
 | `forge-triton`: Triton source from tiled IR (T47) | built | text tests, the CPU interpreter, a PTX compile for sm_89, nine small cases on the 4090 | no timing, nothing at realistic sizes, no autotune; `linear` and `matmul` only |
 | The op inside vLLM (OPT-1.3B) | built; serves correctly | 361 of 384 greedy tokens match (the one difference is an exact tie); two serving runs of each configuration | **no speedup**: equal within noise, and a time-to-first-token that looks 15 to 20% worse at 32 streams, unexplained; one model, no profile |
-| Portfolio (M9) | in progress: this status table | | case study page, CI, resume bullets, mock interviews; the demo video and blog posts are stretch |
+| Continuous integration (T62) | written: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs what `just check` runs, on macOS arm64, for every push and pull request | `just check` passes locally (about two minutes warm); the workflow itself has not yet been seen to run | the GPU, vLLM and Triton numeric tests (they need a CUDA GPU) and the benchmarks are not in CI |
+| Portfolio (M9) | in progress: this status table, CI | | case study page, resume bullets, mock interviews; the demo video and blog posts are stretch |
 
 Study notes (ONNX, MLIR passes, PagedAttention, vLLM) are deliberately not in the repository: they are the author's own to write.
 
