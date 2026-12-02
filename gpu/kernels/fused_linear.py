@@ -6,8 +6,10 @@ bias and the relu are applied to the accumulator while it is still in registers,
 written once. That is the whole kernel: the matmul of kernels/basics.py with a different epilogue
 and the weight read as [N, K], PyTorch's layout, instead of [K, N].
 
-Not done here (and left for T49 to measure): grouped program ordering for L2 reuse, split-K,
-persistent kernels, and anything specific to one GPU.
+Not done here: grouped program ordering for L2 reuse, persistent kernels, and anything specific
+to one GPU. Split-K (`fused_linear_splitk`) is written and tested, but on the decode shapes of a
+7B-class model it never won against the plain kernel with a long BLOCK_K (see
+docs/gpu-benchmark.md), so `fused_linear` does not use it.
 """
 
 import torch
@@ -23,6 +25,10 @@ def configs() -> list[triton.Config]:
     shapes = [  # BLOCK_M, BLOCK_N, BLOCK_K, num_warps, num_stages
         (16, 32, 32, 2, 2), (32, 32, 32, 2, 2), (32, 64, 32, 4, 2), (64, 64, 32, 4, 3),
         (64, 128, 32, 4, 3), (128, 64, 32, 4, 3), (128, 128, 32, 8, 3), (128, 128, 64, 8, 3),
+        # decode (M of 1 to 64) is bound by reading the weight: a long BLOCK_K keeps many bytes
+        # in flight per program. These won the sweep of bench/sweep_decode.py on an RTX 4090.
+        (16, 32, 128, 4, 3), (16, 64, 128, 8, 2), (16, 32, 256, 4, 2),
+        (64, 32, 128, 4, 3), (64, 128, 128, 8, 2),
     ]  # fmt: skip
     return [
         triton.Config(
