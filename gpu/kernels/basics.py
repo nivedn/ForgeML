@@ -78,7 +78,8 @@ def _matmul_kernel(
         left = K - k * BLOCK_K  # how much of K is left: the last step may be partial
         a = tl.load(a_ptrs, mask=(rows[:, None] < M) & (ks[None, :] < left), other=0.0)
         b = tl.load(b_ptrs, mask=(ks[:, None] < left) & (cols[None, :] < N), other=0.0)
-        acc += tl.dot(a, b)
+        # ieee: Triton's default on Ampere+ is TF32 (10-bit mantissa), too coarse for an fp32 check
+        acc = tl.dot(a, b, acc, input_precision="ieee")
         a_ptrs += BLOCK_K * stride_ak
         b_ptrs += BLOCK_K * stride_bk
     c_ptrs = c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn
