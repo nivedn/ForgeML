@@ -12,11 +12,12 @@ How far the compiler goes is a `level`: LEVELS, from the plain lowering to the f
 
 import os
 import re
-import subprocess
 import tempfile
 from pathlib import Path
 
 import numpy as np
+
+from . import log
 
 # How much of the compiler runs before the code is lowered to LLVM.
 LEVELS = ("lower", "pipeline", "tile", "vectorize")
@@ -73,9 +74,7 @@ def check_tools() -> None:
 
 def _run(command: list, stdin: str | None = None) -> str:
     """Runs a tool and returns its output, or raises with the tool's own error message."""
-    done = subprocess.run(
-        command, input=stdin, capture_output=True, text=True, check=False
-    )
+    done = log.run(command, stdin=stdin)
     if done.returncode != 0:
         raise ToolError(f"{Path(command[0]).name} failed:\n{done.stderr[:2000]}")
     return done.stdout
@@ -281,4 +280,11 @@ def compile_and_run(
     acc_budget: int | None = None,
 ) -> list[np.ndarray]:
     """forge-dialect text from an importer to the results of running it on `x`."""
+    log.get("execute").info(
+        "compile_and_run level=%s budget=%s acc_budget=%s input=%s",
+        level,
+        budget,
+        acc_budget,
+        x.shape,
+    )
     return execute(lower(text, level, budget, acc_budget), x)

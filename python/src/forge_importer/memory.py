@@ -16,7 +16,6 @@ bufferizes on its own), so the two are different things, and the table keeps the
 
 import argparse
 import re
-import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -24,7 +23,7 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 
-from . import execute
+from . import execute, log
 from .bench import BenchError, heap
 from .execute import ToolError
 from .importer import import_module
@@ -99,13 +98,7 @@ def plan(text: str, fuse: bool = True, budget: int | None = None) -> Plan:
     execute.check_tools()
     assert execute.FORGE_OPT is not None  # check_tools raised otherwise
     flags = execute.pipeline_flags(budget, fuse=fuse)
-    done = subprocess.run(
-        [execute.FORGE_OPT, "-", *flags],
-        input=text,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = log.run([execute.FORGE_OPT, "-", *flags], stdin=text)
     if done.returncode != 0:
         raise ToolError(f"forge-opt failed:\n{done.stderr[:1500]}")
     found = PLAN_REMARK.search(done.stderr)
@@ -189,6 +182,7 @@ def format_table(rows: list[Row]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-memory", argv)
     parser = argparse.ArgumentParser(
         prog="forge-memory", description=__doc__.split("\n")[0]
     )

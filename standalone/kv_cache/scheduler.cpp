@@ -4,6 +4,7 @@
 #include <cmath>
 #include <deque>
 #include <unordered_map>
+#include "log/forge_log.h"
 
 namespace kvcache {
 
@@ -126,6 +127,8 @@ SimResult simulate(KvAllocator &allocator, std::vector<Request> requests, int64_
       if (r.prompt + r.output > limit) {
         ++res.rejected;
         res.outcomes.back().rejected = true;
+        FORGE_LOG(Info, "kv-scheduler") << "step=" << t << " request " << r.id << " rejected: prompt+output="
+                                        << r.prompt + r.output << " is over the limit " << limit;
       } else {
         waiting.push_back(r);
       }
@@ -146,6 +149,8 @@ SimResult simulate(KvAllocator &allocator, std::vector<Request> requests, int64_
       Request victim = running.back();  // the latest arrival
       running.pop_back();
       rec.events.push_back("preempt " + std::to_string(victim.id));
+      FORGE_LOG(Info, "kv-scheduler") << "step=" << t << " preempt request " << victim.id << ": the running ones need more blocks than the "
+                                      << allocator.blocks_free() << " free";
       allocator.release(victim.id);
       // the queue is in arrival order already: the victim goes where its arrival says
       waiting.insert(std::upper_bound(waiting.begin(), waiting.end(), victim, arrives_before), victim);
@@ -172,6 +177,7 @@ SimResult simulate(KvAllocator &allocator, std::vector<Request> requests, int64_
       if (res.outcomes[outcome_of[head.id]].first_admit < 0)
         res.outcomes[outcome_of[head.id]].first_admit = t;
       rec.events.push_back("admit " + std::to_string(head.id));
+      FORGE_LOG(Debug, "kv-scheduler") << "step=" << t << " admit request " << head.id << " tokens=" << length + 1;
       running.push_back(head);
       waiting.pop_front();
     }
@@ -179,6 +185,7 @@ SimResult simulate(KvAllocator &allocator, std::vector<Request> requests, int64_
     if (running.empty() && !waiting.empty()) {
       res.error = "deadlock: nothing is running and request " + std::to_string(waiting.front().id) +
                   " cannot be admitted";
+      FORGE_LOG(Error, "kv-scheduler") << "step=" << t << " " << res.error;
       return res;
     }
     for (const Request &r : running)
@@ -224,6 +231,8 @@ SimResult simulate(KvAllocator &allocator, std::vector<Request> requests, int64_
     ++t;
     res.steps = t;
   }
+  FORGE_LOG(Info, "kv-scheduler") << "done steps=" << res.steps << " finished=" << res.finished << " rejected=" << res.rejected
+                                  << " preemptions=" << res.preemptions << " recomputed_tokens=" << res.recomputed;
   return res;
 }
 

@@ -24,6 +24,7 @@
 #include <string>
 
 #include "block_allocator.h"
+#include "log/forge_log.h"
 
 using namespace kvcache;
 
@@ -46,6 +47,7 @@ static void print_state(const BlockAllocator &a) {
 }
 
 int main() {
+  FORGE_LOG(Info, "kv_trace") << "start (commands on stdin)";
   std::unique_ptr<BlockAllocator> a;
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -94,6 +96,7 @@ int main() {
     }
     std::string bad = a->check();
     if (!bad.empty()) {
+      FORGE_LOG(Error, "kv_trace") << "invariant violated after '" << line << "'";
       std::fprintf(stderr, "kv_trace: invariant violated after '%s': %s\n", line.c_str(),
                    bad.c_str());
       return 3;

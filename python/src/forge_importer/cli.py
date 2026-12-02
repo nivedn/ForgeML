@@ -15,6 +15,7 @@ import numpy as np
 import onnx
 import torch
 
+from . import log
 from .execute import LEVELS, ToolError, compile_and_run, lower, to_llvm
 from .importer import UnsupportedOpError, import_module
 from .onnx_importer import dims_of, import_onnx
@@ -66,6 +67,7 @@ def onnx_input_shape(path: Path) -> tuple[int, ...]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-run", argv)
     parser = argparse.ArgumentParser(
         prog="forge-run", description=__doc__.split("\n")[0]
     )

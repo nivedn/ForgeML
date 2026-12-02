@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include "liveness.h"
+#include "log/forge_log.h"
 
 using namespace std;
 
@@ -51,6 +52,7 @@ Plan plan_first_fit(const Graph &g, int64_t alignment, Order by) {
     plan.peak = max(plan.peak, pos + size_of(iv));
     placed.push_back(iv);
   }
+  FORGE_LOG(Debug, "planner") << "first-fit placed=" << placed.size() << " peak=" << plan.peak << " alignment=" << alignment;
   return plan;
 }
 

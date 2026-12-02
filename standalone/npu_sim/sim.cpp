@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include "log/forge_log.h"
 
 namespace npusim {
 
@@ -173,6 +174,9 @@ Report run(const Config &, const std::vector<Op> &ops) {
     if (op.int8)
       r.int8_macs += op.macs;
   }
+  FORGE_LOG(Info, "npu-sim") << "ops=" << ops.size() << " cycles=" << r.cycles << " dma_cycles=" << r.busy[0]
+                             << " mxu_cycles=" << r.busy[1] << " vpu_cycles=" << r.busy[2] << " dma_bytes=" << r.dma_bytes << " macs=" << r.macs
+                             << " host_bytes=" << r.host_bytes;
   return r;
 }
 

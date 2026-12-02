@@ -19,7 +19,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from . import execute
+from . import execute, log
 from . import quantize as Q
 from .execute import ToolError
 from .importer import import_module
@@ -267,6 +267,7 @@ def chart(data: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-npu-int8", argv)
     parser = argparse.ArgumentParser(
         prog="forge-npu-int8", description=__doc__.split("\n")[0]
     )

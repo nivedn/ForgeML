@@ -19,6 +19,7 @@ from kernels import device
 from kernels.fused_linear import fused_linear, reference
 
 from bench import model
+from bench.logsetup import log
 from bench.svg import roofline_svg
 from bench.timing import cycling, measure_peaks, seconds
 
@@ -118,8 +119,10 @@ def main(argv: list[str] | None = None) -> int:
         "--profile", action="store_true", help="also profile (CUDA only)"
     )
     args = parser.parse_args(argv)
+    log.start("bench.run_linear", argv)
     dev = device()
     name = device_name(dev)
+    log.get("gpu").info("device=%s dtype=%s torch=%s", name, args.dtype, torch.__version__)
     peaks, rows = run(
         model.SHAPES_QUICK if args.quick else model.SHAPES_LLM, dev, DTYPES[args.dtype]
     )
@@ -130,6 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     print("|---|---:|---:|---:|---:|---|---:|---:|")
     print("\n".join(model.table(rows, peaks["flops"], peaks["bandwidth"])))
+    for e, f in rows:
+        log.get("gpu").info(
+            "linear+relu %dx%dx%d eager_us=%.1f fused_us=%.1f speedup=%.2f",
+            f.m, f.n, f.k, e.seconds * 1e6, f.seconds * 1e6, e.seconds / f.seconds,
+        )  # fmt: skip
     tag = f"{slug(name)}-{args.dtype}"
     data = {
         "device": name, "dtype": args.dtype, "torch": torch.__version__, "peaks": peaks,

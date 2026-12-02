@@ -21,7 +21,6 @@ results give.
 import argparse
 import json
 import os
-import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
@@ -29,7 +28,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 
-from . import kv_charts
+from . import kv_charts, log
 from .kv_workload import PRESETS, generate, write_trace
 
 CAPACITY = (
@@ -117,7 +116,7 @@ def simulate(
         str(sim), "--trace", str(trace), "--allocator", name, "--capacity-tokens", str(capacity),
         "--block-size", str(block_size), "--max-len", str(MAX_LEN), "--phi", str(PHI), "--json", *extra,
     ]  # fmt: skip
-    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    done = log.run(command)
     if done.returncode != 0:
         raise RuntimeError(f"kv_sim failed on {allocator}: {done.stderr.strip()}")
     return json.loads(done.stdout)
@@ -549,6 +548,7 @@ def charts(results: dict) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-kv-benchmark", argv)
     parser = argparse.ArgumentParser(
         prog="forge-kv-benchmark", description=__doc__.split("\n")[0]
     )

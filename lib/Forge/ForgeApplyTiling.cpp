@@ -2,6 +2,7 @@
 // TilingInterface. See docs/tiling-design.md.
 
 #include "Forge/ForgePasses.h"
+#include "log/forge_log.h"
 #include "mlir/Dialect/Affine/IR/AffineOps.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -157,9 +158,15 @@ struct ApplyTilingPass : PassWrapper<ApplyTilingPass, OperationPass<func::FuncOp
     });
 
     IRRewriter rewriter(&getContext());
-    for (auto &[matmul, tile] : work)
-      if (tile.size() != 3 || failed(tileMatmul(rewriter, matmul, tile)))
+    for (auto &[matmul, tile] : work) {
+      if (tile.size() == 3) {
+        FORGE_LOG(Info, "apply-tiling") << "linalg.matmul -> loops, tile=" << tile[0] << "x" << tile[1] << "x" << tile[2];
+      }
+      if (tile.size() != 3 || failed(tileMatmul(rewriter, matmul, tile))) {
+        FORGE_LOG(Error, "apply-tiling") << "could not tile a linalg.matmul: " << tile.size() << " tile sizes, 3 expected";
         return signalPassFailure();
+      }
+    }
 
     // The untiled ops the loops replaced are dead now.
     RewritePatternSet none(&getContext());

@@ -24,6 +24,7 @@ from kernels.fused_linear import (
 )
 from triton.runtime.errors import OutOfResources
 
+from bench.logsetup import log
 from bench.run_linear import DTYPES, device_name, slug
 from bench.timing import cycling, seconds
 
@@ -106,14 +107,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dtype", choices=list(DTYPES), default="f16")
     parser.add_argument("--m", type=int, nargs="+", default=[1, 64])
     args = parser.parse_args(argv)
+    log.start("bench.sweep_decode", argv)
     dev = device()
     name = device_name(dev)
+    log.get("gpu").info("device=%s dtype=%s torch=%s", name, args.dtype, torch.__version__)
     results = []
     for m in args.m:
         for n, k in LAYERS:
             r = sweep(m, n, k, dev, DTYPES[args.dtype])
             results.append(r)
             top = r["best"][0]
+            log.get("gpu").info(
+                "sweep %dx%dx%d tried=%d best_us=%.1f eager_us=%.1f config=%s",
+                m, n, k, r["tried"], top["seconds"] * 1e6, r["eager_seconds"] * 1e6,
+                {c: top[c] for c in ("bn", "bk", "warps", "stages", "split")},
+            )  # fmt: skip
             print(
                 f"{m} x {n} x {k}: eager {r['eager_seconds'] * 1e6:.1f} us, best of {r['tried']} "
                 f"{top['seconds'] * 1e6:.1f} us ({r['eager_seconds'] / top['seconds']:.2f}x) "

@@ -34,6 +34,12 @@ planner:
 demo *args: build
     cd python && uv run forge-demo {{args}}
 
+# the logging header: build and run its test (docs/logging.md)
+logtest:
+    cmake -S standalone/log -B build/log
+    cmake --build build/log
+    ctest --test-dir build/log --output-on-failure
+
 # the NPU simulator core: build and run its tests (the compiled tool, forge-npu-sim, is built by `just build`)
 npusim:
     cmake -S standalone/npu_sim -B build/npu_sim
@@ -83,5 +89,5 @@ gpu-codegen: build
     cd gpu && .venv/bin/python -m pytest -q tests/test_codegen.py
 
 # everything
-check: build kvcache lint pytest lit planner npusim
+check: build kvcache lint pytest lit planner npusim logtest
 

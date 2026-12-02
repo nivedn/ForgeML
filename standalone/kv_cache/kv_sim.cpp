@@ -34,11 +34,13 @@
 #include "contiguous_allocator.h"
 #include "scheduler.h"
 #include "trace.h"
+#include "log/forge_log.h"
 
 using namespace kvcache;
 
 static int usage_error(const std::string &message) {
   std::fprintf(stderr, "kv_sim: %s\n", message.c_str());
+  FORGE_LOG(Error, "kv_sim") << message;
   return 2;
 }
 
@@ -70,6 +72,7 @@ static std::string json_number(const std::optional<double> &v) {
 }
 
 int main(int argc, char **argv) {
+  FORGE_LOG(Info, "kv_sim") << "start argv=" << forge_log::args(argc, argv);
   std::string trace_path, allocator_name = "paged", steps_path, requests_path,
       watermark_text = "default";
   int64_t capacity = 15728, block_size = 16, max_len = 2048, phi = 0;
@@ -171,12 +174,14 @@ int main(int argc, char **argv) {
       file.open(trace_path);
       if (!file) {
         std::fprintf(stderr, "kv_sim: cannot open %s\n", trace_path.c_str());
+        FORGE_LOG(Error, "kv_sim") << "cannot open " << trace_path;
         return 1;
       }
       in = &file;
     }
     if (!read_trace(*in, requests, error)) {
       std::fprintf(stderr, "kv_sim: %s:%s\n", trace_path.c_str(), (" " + error).c_str());
+      FORGE_LOG(Error, "kv_sim") << trace_path << ": " << error;
       return 1;
     }
   }

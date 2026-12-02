@@ -32,7 +32,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from . import execute
+from . import execute, log
 from .execute import ToolError
 from .importer import import_module
 
@@ -168,7 +168,7 @@ def run_bench(
             [execute.MLIR_OPT, "-", *execute.LOWER_TO_LLVM, "-o", llvm], stdin=program
         )
         try:
-            done = subprocess.run(
+            done = log.run(
                 [
                     bench,
                     llvm,
@@ -176,10 +176,7 @@ def run_bench(
                     f"--opt={llvm_opt}",
                     f"--lib={execute.RUNNER_LIBS_C}",
                 ],
-                capture_output=True,
-                text=True,
                 timeout=TIMEOUT_S,
-                check=False,
             )
         except subprocess.TimeoutExpired as e:
             raise BenchError(f"forge-bench timed out after {TIMEOUT_S} s") from e
@@ -329,6 +326,7 @@ def format_table(rows: list[Row], configs: list[Config] = CONFIGS) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-benchmark", argv)
     parser = argparse.ArgumentParser(
         prog="forge-benchmark", description=__doc__.split("\n")[0]
     )

@@ -15,6 +15,8 @@ import numpy as np
 import torch
 from torch.export import ExportedProgram, export
 
+from . import log
+
 
 class UnsupportedOpError(NotImplementedError):
     """Raised when the exported graph uses an op outside the supported subset."""
@@ -293,7 +295,14 @@ def import_module(model: torch.nn.Module, example_input: torch.Tensor) -> str:
 
         elif node.op == "call_function":
             if node.target not in DISPATCH_TABLE:
+                log.get("importer").error(
+                    "unsupported op %s (node %s); supported: %d ops",
+                    node.target,
+                    node.name,
+                    len(DISPATCH_TABLE),
+                )
                 raise UnsupportedOpError(node.target)
+            log.get("importer").debug("emit %s as %s", node.target, node.name)
 
             emit_func = DISPATCH_TABLE[node.target]
             emit_func(node, ctx)
@@ -310,9 +319,16 @@ def import_module(model: torch.nn.Module, example_input: torch.Tensor) -> str:
         else:
             raise UnsupportedOpError(f"non-tensor output: {out_node!r}")
 
-    return render_function(
+    text = render_function(
         ctx,
         input_nodes_type,
         [ctx.value_names[o.name] for o in output_nodes],
         output_types,
     )
+    log.get("importer").info(
+        "imported %s lines=%d outputs=%d",
+        type(model).__name__,
+        len(ctx.lines),
+        len(output_types),
+    )
+    return text

@@ -17,6 +17,7 @@
 
 #include "Npu/NpuConfig.h"
 #include "Npu/NpuOps.h"
+#include "log/forge_log.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
@@ -70,6 +71,7 @@ int64_t elementSize(Type t) { return (t.getIntOrFloatBitWidth() + 7) / 8; }
 
 int fail(const Twine &msg) {
   errs() << "forge-npu-sim: " << msg << "\n";
+  FORGE_LOG(Error, "forge-npu-sim") << msg.str();
   return 1;
 }
 
@@ -287,12 +289,15 @@ struct Machine {
 int main(int argc, char **argv) {
   llvm::InitLLVM y(argc, argv);
   cl::ParseCommandLineOptions(argc, argv, "run an npu program on the simulated NPU\n");
+  FORGE_LOG(Info, "forge-npu-sim") << "start argv=" << forge_log::args(argc, argv);
 
   MLIRContext ctx;
   ctx.loadDialect<func::FuncDialect, arith::ArithDialect, memref::MemRefDialect, npu::NpuDialect>();
   OwningOpRef<ModuleOp> module = parseSourceFile<ModuleOp>(inputFile, &ctx);
-  if (!module)
+  if (!module) {
+    FORGE_LOG(Error, "forge-npu-sim") << "cannot parse " << inputFile << " (the diagnostic above says where)";
     return 1;
+  }
   func::FuncOp fn;
   for (func::FuncOp f : module->getOps<func::FuncOp>())
     if (entry.empty() ? !fn : f.getName() == entry)

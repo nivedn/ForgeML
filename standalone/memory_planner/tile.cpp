@@ -1,6 +1,7 @@
 #include "tile.h"
 
 #include <algorithm>
+#include "log/forge_log.h"
 
 namespace planner {
 
@@ -57,6 +58,8 @@ bool choose_tile(int64_t M, int64_t N, int64_t K, int64_t elem, const TileConfig
     }
   }
   out = t;
+  FORGE_LOG(Debug, "tiler") << "M=" << M << " N=" << N << " K=" << K << " elem=" << elem << " -> " << t.m << "x" << t.n
+                            << "x" << t.k << " staged_bytes=" << t.staged_bytes << " acc_bytes=" << t.acc_bytes;
   return true;
 }
 

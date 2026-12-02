@@ -14,6 +14,8 @@ import argparse
 import json
 import sys
 
+from logsetup import log
+
 PROMPTS = [
     "The capital of France is",
     "def fibonacci(n):",
@@ -76,6 +78,7 @@ def compare(a: dict, b: dict) -> int:
             verdict += f" (stock margin {a['margin'][i][first]:.3f} nats)"
         print(f"{verdict:>40}  {prompt!r}")
     print(f"{same}/{total} tokens before the first difference of each prompt")
+    log.get("parity").info("compared prompts=%d same_tokens=%d total_tokens=%d", len(PROMPTS), same, total)
     return 0 if same == total else 1
 
 
@@ -86,6 +89,7 @@ def main() -> int:
     p.add_argument("--out")
     p.add_argument("--compare", nargs=2)
     args = p.parse_args()
+    log.start("parity")
     if args.compare:
         return compare(*(json.load(open(f)) for f in args.compare))
     with open(args.out, "w") as f:

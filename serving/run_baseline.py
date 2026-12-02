@@ -22,6 +22,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from logsetup import log  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 KEEP = [  # the fields of vLLM's result that the comparison uses
     "completed", "request_throughput", "output_throughput", "total_token_throughput",
@@ -33,18 +35,24 @@ KEEP = [  # the fields of vLLM's result that the comparison uses
 
 
 def wait_ready(url: str, server: subprocess.Popen, timeout: float = 600) -> None:
-    deadline = time.time() + timeout
+    t0 = time.time()
+    deadline = t0 + timeout
     while time.time() < deadline:
         if server.poll() is not None:
+            log.get("serving").error(
+                "vllm serve exited with code %s before it was ready", server.returncode
+            )
             sys.exit(
                 f"vllm serve exited with code {server.returncode}: see the log above"
             )
         try:
             if urllib.request.urlopen(f"{url}/health", timeout=2).status == 200:
+                log.get("serving").info("server ready after %.0f s", time.time() - t0)
                 return
         except OSError:
             time.sleep(2)
     server.terminate()
+    log.get("serving").error("server not ready after %.0f s; terminated it", timeout)
     sys.exit(f"vllm serve was not ready after {timeout:.0f} s")
 
 
@@ -76,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--concurrencies", type=int, nargs="+", default=[1, 8, 32])
     p.add_argument("--max-model-len", type=int, default=1024)
     args = p.parse_args(argv)
+    log.start("run_baseline", argv)
     args.label = args.label or ("forgeml" if args.forgeml else "baseline")
     env = dict(os.environ)
     if args.forgeml:
@@ -98,11 +107,15 @@ def main(argv: list[str] | None = None) -> int:
          "--no-enable-prefix-caching"],
         env=env,
     )  # fmt: skip
+    log.get("serving").info(
+        "started vllm serve pid=%d model=%s forgeml_op=%s", server.pid, args.model, args.forgeml
+    )
     runs = []
     try:
         wait_ready(url, server)
         for conc in args.concurrencies:
             result = out_dir / f".{args.label}-c{conc}.json"
+            log.get("serving").info("bench concurrency=%d prompts=%d", conc, args.num_prompts)
             subprocess.run(
                 ["vllm", "bench", "serve", "--backend", "vllm", "--model", args.model,
                  "--port", str(args.port), "--dataset-name", "random", "--seed", "0",
@@ -116,9 +129,18 @@ def main(argv: list[str] | None = None) -> int:
             runs.append(
                 {"concurrency": conc, **{k: full[k] for k in KEEP if k in full}}
             )
+            log.get("serving").info(
+                "concurrency=%d completed=%s output_tok_s=%.0f median_ttft_ms=%.1f median_tpot_ms=%.2f",
+                conc, full.get("completed"), full["output_throughput"],
+                full["median_ttft_ms"], full["median_tpot_ms"],
+            )  # fmt: skip
+    except subprocess.CalledProcessError as e:
+        log.get("serving").error("%s failed with exit code %d", e.cmd[:3], e.returncode)
+        raise
     finally:
         server.terminate()
         server.wait(timeout=60)
+        log.get("serving").info("server stopped, exit code %s", server.returncode)
 
     data = {
         "label": args.label, "forgeml": args.forgeml, "model": args.model, "dtype": "float16",

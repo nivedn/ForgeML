@@ -11,7 +11,6 @@ npu-design.md, D1): these are numbers about this compiler on that machine, not a
 
 import argparse
 import json
-import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
@@ -22,7 +21,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from . import execute
+from . import execute, log
 from .execute import ToolError
 from .importer import import_module
 from .kv_charts import COLORS, _num, _svg, _text
@@ -87,7 +86,7 @@ def simulate(
                 np.ascontiguousarray(x, dtype="<f4").tobytes()
             )
             args += ["--in", str(directory / f"in{i}.bin")]
-        done = subprocess.run(args, capture_output=True, text=True, check=False)
+        done = log.run(args)
         if done.returncode != 0:
             raise ToolError(f"forge-npu-sim failed:\n{done.stderr[:2000]}")
         outs = [
@@ -423,6 +422,7 @@ def roofline_chart(data: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-npu-benchmark", argv)
     parser = argparse.ArgumentParser(
         prog="forge-npu-benchmark", description=__doc__.split("\n")[0]
     )

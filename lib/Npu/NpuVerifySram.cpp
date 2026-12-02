@@ -10,6 +10,7 @@
 // D2), so an overlap cannot corrupt the timing, it corrupts the data: this is the check for it.
 
 #include "NpuBuffers.h"
+#include "log/forge_log.h"
 #include "Npu/NpuConfig.h"
 #include "Npu/NpuOps.h"
 #include "Npu/NpuPasses.h"
@@ -47,6 +48,8 @@ struct VerifySramPass : PassWrapper<VerifySramPass, OperationPass<func::FuncOp>>
           ++count;
         }
       if (live > kSramBytes) {
+        FORGE_LOG(Error, "npu-verify-sram") << "@" << fn.getName().str() << " position " << p << ": " << count
+                                            << " buffers alive need " << live << " bytes, sram=" << kSramBytes;
         found->ops[p]->emitError("the ") << count << " buffers alive here need " << live
                               << " bytes, and the SRAM has " << kSramBytes;
         return signalPassFailure();
@@ -71,6 +74,9 @@ struct VerifySramPass : PassWrapper<VerifySramPass, OperationPass<func::FuncOp>>
         bool aliveTogether = a.def <= b.last && b.def <= a.last;
         bool shareBytes = *a.offset < *b.offset + b.size && *b.offset < *a.offset + a.size;
         if (aliveTogether && shareBytes) {
+          FORGE_LOG(Error, "npu-verify-sram") << "@" << fn.getName().str() << " overlap: [" << *a.offset << ","
+                                              << *a.offset + a.size << ") and [" << *b.offset << ","
+                                              << *b.offset + b.size << ") are alive together";
           SramAllocOp first = a.op, second = b.op;
           InFlightDiagnostic d = second.emitError("buffer at ")
                                  << *b.offset << " (" << b.size << " bytes) overlaps a buffer that is alive at the same time, at "
@@ -80,6 +86,8 @@ struct VerifySramPass : PassWrapper<VerifySramPass, OperationPass<func::FuncOp>>
         }
       }
     }
+    FORGE_LOG(Info, "npu-verify-sram") << "@" << fn.getName().str() << " buffers=" << buffers.size()
+                                       << " high_water=" << highWater << " sram=" << kSramBytes << " ok";
     fn.emitRemark() << "SRAM high-water mark " << highWater << " bytes of " << kSramBytes;
   }
 };

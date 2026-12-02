@@ -22,7 +22,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from . import execute
+from . import execute, log
 from .execute import ToolError
 from .importer import import_module
 from .verify import RTOL, compare
@@ -160,6 +160,7 @@ def stages(demo: Demo, budget: int) -> tuple[list[Stage], nn.Module, np.ndarray]
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-demo", argv)
     parser = argparse.ArgumentParser(
         prog="forge-demo", description=__doc__.split("\n")[0]
     )

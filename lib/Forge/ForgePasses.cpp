@@ -2,6 +2,7 @@
 
 #include "Forge/ForgeLiveness.h"
 #include "Forge/ForgeOps.h"
+#include "log/forge_log.h"
 #include "memory_planner/check.h"
 #include "memory_planner/tile.h"
 #include "mlir/IR/PatternMatch.h"
@@ -69,6 +70,7 @@ struct MemoryPlanPass : PassWrapper<MemoryPlanPass, OperationPass<func::FuncOp>>
     // Safety net: never hand out a plan whose live buffers overlap.
     std::string problem = planner::check_plan(live->graph, plan, alignment);
     if (!problem.empty()) {
+      FORGE_LOG(Error, "memory-plan") << "@" << fn.getName().str() << " planner produced an overlapping plan: " << problem;
       fn.emitError("internal error, invalid memory plan: ") << problem;
       return signalPassFailure();
     }
@@ -82,6 +84,14 @@ struct MemoryPlanPass : PassWrapper<MemoryPlanPass, OperationPass<func::FuncOp>>
     fn->setAttr("forge.arena_size", b.getI64IntegerAttr(plan.peak));
     fn->setAttr("forge.arena_alignment", b.getI64IntegerAttr(alignment));
 
+    FORGE_LOG(Info, "memory-plan") << "@" << fn.getName().str() << " buffers=" << live->intervals.size()
+                                   << " arena=" << plan.peak << " no_reuse=" << planner::total_size(live->graph, alignment)
+                                   << " lower_bound=" << planner::lower_bound(live->graph, alignment)
+                                   << " alignment=" << alignment;
+    for (const planner::Interval &iv : live->intervals)
+      FORGE_LOG(Debug, "memory-plan") << live->ops[iv.def]->getName().getStringRef().str() << " offset="
+                                      << plan.offset[iv.value] << " size=" << live->graph.values[iv.value].size
+                                      << " live=[" << iv.def << "," << iv.last_use << "]";
     fn.emitRemark() << "arena " << plan.peak << " bytes (no reuse "
                     << planner::total_size(live->graph, alignment) << ", lower bound "
                     << planner::lower_bound(live->graph, alignment) << ")";
@@ -96,13 +106,20 @@ struct FuseMatmulAdd : OpRewritePattern<AddOp> {
 
   LogicalResult matchAndRewrite(AddOp add, PatternRewriter &rewriter) const override {
     auto matmul = add.getLhs().getDefiningOp<MatmulOp>();
-    if (!matmul || !matmul.getResult().hasOneUse())
+    if (!matmul)
       return failure();
+    if (!matmul.getResult().hasOneUse()) {
+      FORGE_LOG(Debug, "fuse") << "add not fused: its matmul has other users, so it must still run";
+      return failure();
+    }
     // The bias must be a vector of length N, which is what forge.linear takes.
     auto bias = dyn_cast<RankedTensorType>(add.getRhs().getType());
     auto out = dyn_cast<RankedTensorType>(matmul.getResult().getType());
-    if (!bias || !out || bias.getRank() != 1 || bias.getDimSize(0) != out.getShape().back())
+    if (!bias || !out || bias.getRank() != 1 || bias.getDimSize(0) != out.getShape().back()) {
+      FORGE_LOG(Debug, "fuse") << "add not fused: the addend is not a vector of length N";
       return failure();
+    }
+    FORGE_LOG(Debug, "fuse") << "matmul + add -> linear";
     rewriter.replaceOpWithNewOp<LinearOp>(add, add.getResult().getType(), matmul.getLhs(),
                                           matmul.getRhs(), add.getRhs(), /*relu=*/UnitAttr());
     rewriter.eraseOp(matmul);
@@ -117,8 +134,13 @@ struct FuseLinearRelu : OpRewritePattern<ReluOp> {
 
   LogicalResult matchAndRewrite(ReluOp relu, PatternRewriter &rewriter) const override {
     auto linear = relu.getInput().getDefiningOp<LinearOp>();
-    if (!linear || !linear.getResult().hasOneUse())
+    if (!linear)
       return failure();
+    if (!linear.getResult().hasOneUse()) {
+      FORGE_LOG(Debug, "fuse") << "relu not fused: its linear has other users that need the values before relu";
+      return failure();
+    }
+    FORGE_LOG(Debug, "fuse") << "linear + relu -> linear {relu}";
     rewriter.modifyOpInPlace(linear, [&] { linear.setRelu(true); });
     rewriter.replaceOp(relu, linear.getResult());
     return success();
@@ -143,8 +165,10 @@ struct ConvToIm2col : OpRewritePattern<Conv2DOp> {
     auto in = cast<RankedTensorType>(conv.getInput().getType());
     auto weight = cast<RankedTensorType>(conv.getWeight().getType());
     auto out = cast<RankedTensorType>(conv.getResult().getType());
-    if (in.getDimSize(0) != 1)
+    if (in.getDimSize(0) != 1) {
+      FORGE_LOG(Debug, "im2col") << "conv2d left alone: batch is " << in.getDimSize(0) << ", only 1 is rewritten";
       return failure();
+    }
 
     Type elem = in.getElementType();
     int64_t channels = weight.getDimSize(0);
@@ -166,6 +190,8 @@ struct ConvToIm2col : OpRewritePattern<Conv2DOp> {
       result = AddOp::create(rewriter, loc, matrix(positions, channels), result, bias);
     result = TransposeOp::create(rewriter, loc, matrix(channels, positions), result);
     rewriter.replaceOpWithNewOp<ReshapeOp>(conv, out, result);
+    FORGE_LOG(Debug, "im2col") << "conv2d -> im2col + matmul positions=" << positions << " columns=" << columns
+                               << " channels=" << channels;
     return success();
   }
 };
@@ -250,12 +276,20 @@ struct TilePass : PassWrapper<TilePass, OperationPass<func::FuncOp>> {
     planner::Tile tile;
     std::string error;
     if (!planner::choose_tile(M, weight.getDimSize(1), in.getShape().back(), elem, config, tile,
-                              error))
+                              error)) {
+      FORGE_LOG(Error, "tile") << op->getName().getStringRef().str() << " M=" << M << " N=" << weight.getDimSize(1)
+                               << " K=" << in.getShape().back() << " has no tile: " << error
+                               << " budget=" << config.budget << " acc_budget=" << config.acc_budget;
       return op->emitError(error);
+    }
 
     Builder b(op->getContext());
     op->setAttr("forge.tile", b.getDenseI64ArrayAttr({tile.m, tile.n, tile.k}));
     op->setAttr("forge.tile_bytes", b.getDenseI64ArrayAttr({tile.staged_bytes, tile.acc_bytes}));
+    FORGE_LOG(Info, "tile") << op->getName().getStringRef().str() << " M=" << M << " N=" << weight.getDimSize(1)
+                            << " K=" << in.getShape().back() << " -> tile=" << tile.m << "x" << tile.n << "x"
+                            << tile.k << " staged_bytes=" << tile.staged_bytes << " acc_bytes=" << tile.acc_bytes
+                            << " budget=" << config.budget << " acc_budget=" << config.acc_budget;
     return success();
   }
 

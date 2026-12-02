@@ -20,6 +20,7 @@
 #include "Npu/NpuConfig.h"
 #include "Npu/NpuOps.h"
 #include "Npu/NpuPasses.h"
+#include "log/forge_log.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
@@ -182,6 +183,9 @@ struct DoubleBufferPass : PassWrapper<DoubleBufferPass, OperationPass<func::Func
     Operation *terminator = body.getTerminator();
     for (Operation *op : order)
       op->moveBefore(terminator);
+    int64_t moved = llvm::count_if(target, [](int64_t t) { return t >= 0; });
+    FORGE_LOG(Info, "npu-double-buffer") << "@" << fn.getName().str() << " ops=" << n << " moved_ahead=" << moved
+                                         << " (loads and buffers issued before the previous matmul)";
   }
 };
 

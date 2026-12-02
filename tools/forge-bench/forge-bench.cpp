@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include "log/forge_log.h"
 #include <unordered_map>
 #include <vector>
 
@@ -131,6 +132,7 @@ int main(int argc, char **argv) {
   cl::ParseCommandLineOptions(argc, argv, "forge-bench\n");
   InitializeNativeTarget();
   InitializeNativeTargetAsmPrinter();
+  FORGE_LOG(Info, "forge-bench") << "start argv=" << forge_log::args(argc, argv);
 
   mlir::DialectRegistry registry;
   registry.insert<mlir::LLVM::LLVMDialect>();
@@ -143,6 +145,7 @@ int main(int argc, char **argv) {
       mlir::parseSourceFile<mlir::ModuleOp>(inputFile, &context);
   if (!module) {
     errs() << "forge-bench: cannot read " << inputFile << " as a module\n";
+    FORGE_LOG(Error, "forge-bench") << "cannot read " << inputFile << " as a module";
     return 1;
   }
 
@@ -167,7 +170,9 @@ int main(int argc, char **argv) {
   options.sharedLibPaths = libPaths;
   auto engine = mlir::ExecutionEngine::create(*module, options);
   if (!engine) {
-    errs() << "forge-bench: JIT failed: " << toString(engine.takeError()) << "\n";
+    std::string why = toString(engine.takeError());
+    errs() << "forge-bench: JIT failed: " << why << "\n";
+    FORGE_LOG(Error, "forge-bench") << "JIT failed: " << why;
     return 1;
   }
   (*engine)->registerSymbols([](orc::MangleAndInterner mangle) {

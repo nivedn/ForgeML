@@ -2,6 +2,7 @@
 // upstream's linalg vectorizer. See docs/tiling-design.md.
 
 #include "Forge/ForgePasses.h"
+#include "log/forge_log.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Linalg/IR/Linalg.h"
@@ -49,6 +50,8 @@ struct VectorizePass : PassWrapper<VectorizePass, OperationPass<func::FuncOp>> {
       rewriter.setInsertionPoint(op);
       FailureOr<linalg::VectorizationResult> result = linalg::vectorize(
           rewriter, op, sizes, /*inputScalableVecDims=*/SmallVector<bool>(sizes.size(), false));
+      FORGE_LOG(Info, "vectorize") << op->getName().getStringRef().str() << " vector_sizes=" << sizes.size()
+                                   << (failed(result) ? " FAILED" : " ok");
       if (failed(result)) {
         op->emitError("could not vectorize with vector sizes ")
             << DenseI64ArrayAttr::get(&getContext(), sizes);

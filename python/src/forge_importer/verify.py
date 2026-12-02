@@ -24,6 +24,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from . import log
 from .execute import ToolError, check_tools, compile_and_run
 from .importer import import_module
 from .onnx_importer import import_onnx
@@ -163,11 +164,22 @@ def verify_case(case: Case, quick: bool = False) -> list[Row]:
             for kind, x in inputs.items():
                 got = compile_and_run(text, x, level=level, budget=budget)
                 used, ok = compare(got, expected[kind])
+                (log.get("verify").info if ok else log.get("verify").error)(
+                    "%s %s level=%s budget=%s input=%s used=%.3g ok=%s",
+                    case.name,
+                    frontend,
+                    level,
+                    budget,
+                    kind,
+                    used,
+                    ok,
+                )
                 rows.append(Row(case.name, frontend, level, budget, kind, used, ok))
     return rows
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-verify", argv)
     parser = argparse.ArgumentParser(
         prog="forge-verify", description=__doc__.split("\n")[0]
     )

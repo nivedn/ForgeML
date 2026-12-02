@@ -14,6 +14,7 @@
 // give the same bits.
 
 #include "Forge/ForgeOps.h"
+#include "log/forge_log.h"
 #include "Forge/ForgePasses.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/AsmState.h"
@@ -137,6 +138,8 @@ struct QuantizePass : PassWrapper<QuantizePass, OperationPass<func::FuncOp>> {
             << s;
         return signalPassFailure();
       }
+      FORGE_LOG(Info, "quantize") << "@" << fn.getName().str() << " " << ops[i]->getName().getStringRef().str()
+                                  << " -> int8, activation_scale=" << s;
       rewrite(ops[i], s);
     }
   }

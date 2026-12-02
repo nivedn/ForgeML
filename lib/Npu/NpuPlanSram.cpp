@@ -15,6 +15,7 @@
 #include "Npu/NpuPasses.h"
 #include "memory_planner/check.h"
 #include "memory_planner/plan.h"
+#include "log/forge_log.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassRegistry.h"
@@ -63,7 +64,13 @@ struct PlanSramPass : PassWrapper<PlanSramPass, OperationPass<func::FuncOp>> {
 
     int64_t lower = planner::lower_bound(g, kAlign);
     int64_t noReuse = planner::total_size(g, kAlign);
+    FORGE_LOG(Info, "npu-plan-sram") << "@" << fn.getName().str() << " buffers=" << found->buffers.size()
+                                     << " peak=" << plan.peak << " no_reuse=" << noReuse << " lower_bound=" << lower
+                                     << " sram=" << kSramBytes;
     if (plan.peak > kSramBytes) {
+      FORGE_LOG(Error, "npu-plan-sram") << "@" << fn.getName().str() << " does not fit: peak=" << plan.peak
+                                        << " sram=" << kSramBytes << " lower_bound=" << lower
+                                        << (lower > kSramBytes ? " (no plan can fit)" : " (a better plan may exist)");
       InFlightDiagnostic d = fn.emitError("the SRAM plan needs ")
                              << plan.peak << " bytes and the SRAM has " << kSramBytes;
       if (lower > kSramBytes)

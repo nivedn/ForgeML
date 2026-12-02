@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+from . import log
+
 TRACE_HEADER = "# forge-kv-trace v1"
 
 
@@ -156,6 +158,7 @@ def read_trace(src: TextIO) -> list[TraceRequest]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    log.start("forge-kv-workload", argv)
     parser = argparse.ArgumentParser(
         prog="forge-kv-workload", description=__doc__.split("\n")[0]
     )

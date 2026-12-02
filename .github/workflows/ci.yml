@@ -61,3 +61,6 @@ jobs:
 
       - name: NPU simulator C++ tests
         run: just npusim
+
+      - name: Logging header C++ test
+        run: just logtest
