@@ -36,21 +36,45 @@ def generate(model: str, max_tokens: int) -> dict:
         seed=0,
         enable_prefix_caching=False,
     )
-    outs = llm.generate(PROMPTS, SamplingParams(temperature=0, max_tokens=max_tokens))
-    return {"model": model, "prompts": PROMPTS, "token_ids": [list(o.outputs[0].token_ids) for o in outs],
-            "text": [o.outputs[0].text for o in outs]}  # fmt: skip
+    outs = llm.generate(
+        PROMPTS, SamplingParams(temperature=0, max_tokens=max_tokens, logprobs=2)
+    )
+    result = {
+        "model": model,
+        "prompts": PROMPTS,
+        "token_ids": [],
+        "text": [],
+        "margin": [],
+    }
+    for o in outs:
+        c = o.outputs[0]
+        result["token_ids"].append(list(c.token_ids))
+        result["text"].append(c.text)
+        # per step: logprob of the chosen token minus the best other one in the top 2 (>= 0 for
+        # greedy): how close the step was to a tie
+        result["margin"].append(
+            [
+                lp[t].logprob
+                - max((v.logprob for k, v in lp.items() if k != t), default=-1e9)
+                for t, lp in zip(c.token_ids, c.logprobs)
+            ]
+        )
+    return result
 
 
 def compare(a: dict, b: dict) -> int:
     total = same = 0
-    for pa, pb, prompt in zip(a["token_ids"], b["token_ids"], PROMPTS):
+    for i, (pa, pb, prompt) in enumerate(zip(a["token_ids"], b["token_ids"], PROMPTS)):
         n = min(len(pa), len(pb))
         first = next((i for i in range(n) if pa[i] != pb[i]), None)
         total += max(len(pa), len(pb))
         same += n if first is None else first
-        print(
-            f"{'same' if first is None and len(pa) == len(pb) else 'DIFF at token ' + str(first):>16}  {prompt!r}"
+        verdict = (
+            "same" if first is None and len(pa) == len(pb) else f"DIFF at token {first}"
         )
+        if first is not None and "margin" in a:
+            verdict += f" (stock margin {a['margin'][i][first]:.3f} nats)"
+        print(f"{verdict:>40}  {prompt!r}")
     print(f"{same}/{total} tokens before the first difference of each prompt")
     return 0 if same == total else 1
 

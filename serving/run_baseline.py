@@ -61,7 +61,13 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="run_baseline", description=__doc__.split("\n")[0])
     p.add_argument("--model", default="facebook/opt-1.3b")
     p.add_argument(
-        "--label", default="baseline", help="names the output; 'forgeml' for T54"
+        "--label",
+        help="names the output (default: baseline, or forgeml with --forgeml)",
+    )
+    p.add_argument(
+        "--forgeml",
+        action="store_true",
+        help="run with the ForgeML fused fc1+ReLU op (T52)",
     )
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--input-len", type=int, default=128)
