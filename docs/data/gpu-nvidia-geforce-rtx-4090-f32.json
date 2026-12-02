@@ -1,0 +1,56 @@
+{
+ "device": "NVIDIA GeForce RTX 4090",
+ "dtype": "f32",
+ "torch": "2.8.0+cu129",
+ "peaks": {
+  "bandwidth": 915763123375.3904,
+  "flops": 57734142349825.19
+ },
+ "rows": [
+  {
+   "m": 1,
+   "n": 1024,
+   "k": 1024,
+   "eager_seconds": 1.0390896932221949e-05,
+   "fused_seconds": 2.9374956890630226e-05,
+   "eager_bytes": 4214784,
+   "fused_bytes": 4206592
+  },
+  {
+   "m": 16,
+   "n": 1024,
+   "k": 1024,
+   "eager_seconds": 9.702353660638133e-06,
+   "fused_seconds": 2.9380166476281982e-05,
+   "eager_bytes": 4460544,
+   "fused_bytes": 4329472
+  },
+  {
+   "m": 256,
+   "n": 1024,
+   "k": 1024,
+   "eager_seconds": 2.9506205464713275e-05,
+   "fused_seconds": 6.628706372187783e-05,
+   "eager_bytes": 8392704,
+   "fused_bytes": 6295552
+  },
+  {
+   "m": 1024,
+   "n": 1024,
+   "k": 1024,
+   "eager_seconds": 5.923201873277625e-05,
+   "fused_seconds": 9.593137656338513e-05,
+   "eager_bytes": 20975616,
+   "fused_bytes": 12587008
+  },
+  {
+   "m": 1024,
+   "n": 4096,
+   "k": 1024,
+   "eager_seconds": 0.0002419330800573031,
+   "fused_seconds": 0.00036621375087027747,
+   "eager_bytes": 71319552,
+   "fused_bytes": 37765120
+  }
+ ]
+}

@@ -39,7 +39,11 @@ def _softmax_kernel(x_ptr, out_ptr, n_cols, row_stride, BLOCK: tl.constexpr):
     x = tl.load(x_ptr + row * row_stride + cols, mask=mask, other=-float("inf"))
     x = x - tl.max(x, axis=0)  # the maximum goes first so exp cannot overflow
     numerator = tl.exp(x)
-    tl.store(out_ptr + row * row_stride + cols, numerator / tl.sum(numerator, axis=0), mask=mask)
+    tl.store(
+        out_ptr + row * row_stride + cols,
+        numerator / tl.sum(numerator, axis=0),
+        mask=mask,
+    )
 
 
 def softmax(x: torch.Tensor) -> torch.Tensor:
@@ -47,7 +51,9 @@ def softmax(x: torch.Tensor) -> torch.Tensor:
     assert x.ndim == 2 and x.is_contiguous()
     rows, cols = x.shape
     out = torch.empty_like(x)
-    _softmax_kernel[(rows,)](x, out, cols, x.stride(0), BLOCK=triton.next_power_of_2(cols))
+    _softmax_kernel[(rows,)](
+        x, out, cols, x.stride(0), BLOCK=triton.next_power_of_2(cols)
+    )
     return out
 
 
@@ -65,19 +71,24 @@ def _matmul_kernel(
     ks = tl.arange(0, BLOCK_K)
     a_ptrs = a_ptr + rows[:, None] * stride_am + ks[None, :] * stride_ak
     b_ptrs = b_ptr + ks[:, None] * stride_bk + cols[None, :] * stride_bn
-    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)  # accumulate in f32 whatever the input
-    for k in range(0, tl.cdiv(K, BLOCK_K)):
+    acc = tl.zeros(
+        (BLOCK_M, BLOCK_N), dtype=tl.float32
+    )  # accumulate in f32 whatever the input
+    for k in range(tl.cdiv(K, BLOCK_K)):
         left = K - k * BLOCK_K  # how much of K is left: the last step may be partial
         a = tl.load(a_ptrs, mask=(rows[:, None] < M) & (ks[None, :] < left), other=0.0)
         b = tl.load(b_ptrs, mask=(ks[:, None] < left) & (cols[None, :] < N), other=0.0)
-        acc += tl.dot(a, b)
+        # ieee: Triton's default on Ampere+ is TF32 (10-bit mantissa), too coarse for an fp32 check
+        acc = tl.dot(a, b, acc, input_precision="ieee")
         a_ptrs += BLOCK_K * stride_ak
         b_ptrs += BLOCK_K * stride_bk
     c_ptrs = c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn
     tl.store(c_ptrs, acc, mask=(rows[:, None] < M) & (cols[None, :] < N))
 
 
-def matmul(a: torch.Tensor, b: torch.Tensor, block: tuple[int, int, int] = (32, 32, 32)) -> torch.Tensor:
+def matmul(
+    a: torch.Tensor, b: torch.Tensor, block: tuple[int, int, int] = (32, 32, 32)
+) -> torch.Tensor:
     assert a.ndim == b.ndim == 2 and a.shape[1] == b.shape[0]
     m, k = a.shape
     n = b.shape[1]
