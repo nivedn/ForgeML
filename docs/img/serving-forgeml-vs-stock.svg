@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 330" width="920" height="330" role="img" aria-labelledby="t d">
+<title id="t">OPT-1.3B served by vLLM: stock against the ForgeML fused op</title>
+<desc id="d">Output throughput, time per output token and time to first token at concurrency 1, 8 and 32; bars are the mean of two runs, dots the runs.</desc>
+<style>svg{--fg:#1f2328;--muted:#656d76;--grid:#d0d7de;--bg:#fff;--a:#8c959f;--b:#0969da}@media (prefers-color-scheme: dark){svg{--fg:#e6edf3;--muted:#9da7b3;--grid:#30363d;--bg:#0d1117;--a:#8b949e;--b:#58a6ff}}text{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;fill:var(--fg);font-size:12px}.muted{fill:var(--muted)}.title{font-size:14px;font-weight:600}.grid{stroke:var(--grid);stroke-width:1}.a{fill:var(--a)}.b{fill:var(--b)}.dot{stroke:var(--bg);stroke-width:1.5}</style>
+<rect width="920" height="330" fill="var(--bg)"/>
+<text x="56" y="26" class="title">output tokens / s (higher is better)</text>
+<line class="grid" x1="56" y1="284.0" x2="302" y2="284.0"/>
+<text x="50" y="288.0" text-anchor="end" class="muted">0</text>
+<line class="grid" x1="56" y1="227.0" x2="302" y2="227.0"/>
+<text x="50" y="231.0" text-anchor="end" class="muted">1500</text>
+<line class="grid" x1="56" y1="170.0" x2="302" y2="170.0"/>
+<text x="50" y="174.0" text-anchor="end" class="muted">3000</text>
+<line class="grid" x1="56" y1="113.0" x2="302" y2="113.0"/>
+<text x="50" y="117.0" text-anchor="end" class="muted">4500</text>
+<line class="grid" x1="56" y1="56.0" x2="302" y2="56.0"/>
+<text x="50" y="60.0" text-anchor="end" class="muted">6000</text>
+<text x="97.0" y="302" text-anchor="middle" class="muted">1 in flight</text>
+<rect class="a" x="67.5" y="273.3" width="27.9" height="10.7" opacity="0.55"/>
+<circle class="a dot" cx="75.8" cy="273.1" r="3.5"/>
+<circle class="a dot" cx="87.0" cy="273.5" r="3.5"/>
+<rect class="b" x="98.6" y="273.4" width="27.9" height="10.6" opacity="0.55"/>
+<circle class="b dot" cx="107.0" cy="273.3" r="3.5"/>
+<circle class="b dot" cx="118.2" cy="273.6" r="3.5"/>
+<text x="179.0" y="302" text-anchor="middle" class="muted">8 in flight</text>
+<rect class="a" x="149.5" y="215.5" width="27.9" height="68.5" opacity="0.55"/>
+<circle class="a dot" cx="157.8" cy="215.4" r="3.5"/>
+<circle class="a dot" cx="169.0" cy="215.5" r="3.5"/>
+<rect class="b" x="180.6" y="218.8" width="27.9" height="65.2" opacity="0.55"/>
+<circle class="b dot" cx="189.0" cy="217.5" r="3.5"/>
+<circle class="b dot" cx="200.2" cy="220.2" r="3.5"/>
+<text x="261.0" y="302" text-anchor="middle" class="muted">32 in flight</text>
+<rect class="a" x="231.5" y="102.1" width="27.9" height="181.9" opacity="0.55"/>
+<circle class="a dot" cx="239.8" cy="99.2" r="3.5"/>
+<circle class="a dot" cx="251.0" cy="105.0" r="3.5"/>
+<rect class="b" x="262.6" y="109.9" width="27.9" height="174.1" opacity="0.55"/>
+<circle class="b dot" cx="271.0" cy="102.5" r="3.5"/>
+<circle class="b dot" cx="282.2" cy="117.3" r="3.5"/>
+<text x="346" y="26" class="title">time per output token, ms (lower)</text>
+<line class="grid" x1="346" y1="284.0" x2="592" y2="284.0"/>
+<text x="340" y="288.0" text-anchor="end" class="muted">0</text>
+<line class="grid" x1="346" y1="227.0" x2="592" y2="227.0"/>
+<text x="340" y="231.0" text-anchor="end" class="muted">1.5</text>
+<line class="grid" x1="346" y1="170.0" x2="592" y2="170.0"/>
+<text x="340" y="174.0" text-anchor="end" class="muted">3</text>
+<line class="grid" x1="346" y1="113.0" x2="592" y2="113.0"/>
+<text x="340" y="117.0" text-anchor="end" class="muted">4.5</text>
+<line class="grid" x1="346" y1="56.0" x2="592" y2="56.0"/>
+<text x="340" y="60.0" text-anchor="end" class="muted">6</text>
+<text x="387.0" y="302" text-anchor="middle" class="muted">1 in flight</text>
+<rect class="a" x="357.5" y="159.9" width="27.9" height="124.1" opacity="0.55"/>
+<circle class="a dot" cx="365.8" cy="161.1" r="3.5"/>
+<circle class="a dot" cx="377.0" cy="158.7" r="3.5"/>
+<rect class="b" x="388.6" y="160.0" width="27.9" height="124.0" opacity="0.55"/>
+<circle class="b dot" cx="397.0" cy="160.4" r="3.5"/>
+<circle class="b dot" cx="408.2" cy="159.5" r="3.5"/>
+<text x="469.0" y="302" text-anchor="middle" class="muted">8 in flight</text>
+<rect class="a" x="439.5" y="138.6" width="27.9" height="145.4" opacity="0.55"/>
+<circle class="a dot" cx="447.8" cy="138.4" r="3.5"/>
+<circle class="a dot" cx="459.0" cy="138.8" r="3.5"/>
+<rect class="b" x="470.6" y="138.9" width="27.9" height="145.1" opacity="0.55"/>
+<circle class="b dot" cx="479.0" cy="140.3" r="3.5"/>
+<circle class="b dot" cx="490.2" cy="137.5" r="3.5"/>
+<text x="551.0" y="302" text-anchor="middle" class="muted">32 in flight</text>
+<rect class="a" x="521.5" y="91.7" width="27.9" height="192.3" opacity="0.55"/>
+<circle class="a dot" cx="529.8" cy="91.3" r="3.5"/>
+<circle class="a dot" cx="541.0" cy="92.0" r="3.5"/>
+<rect class="b" x="552.6" y="85.2" width="27.9" height="198.8" opacity="0.55"/>
+<circle class="b dot" cx="561.0" cy="91.7" r="3.5"/>
+<circle class="b dot" cx="572.2" cy="78.7" r="3.5"/>
+<text x="636" y="26" class="title">time to first token, ms (lower)</text>
+<line class="grid" x1="636" y1="284.0" x2="882" y2="284.0"/>
+<text x="630" y="288.0" text-anchor="end" class="muted">0</text>
+<line class="grid" x1="636" y1="227.0" x2="882" y2="227.0"/>
+<text x="630" y="231.0" text-anchor="end" class="muted">50</text>
+<line class="grid" x1="636" y1="170.0" x2="882" y2="170.0"/>
+<text x="630" y="174.0" text-anchor="end" class="muted">100</text>
+<line class="grid" x1="636" y1="113.0" x2="882" y2="113.0"/>
+<text x="630" y="117.0" text-anchor="end" class="muted">150</text>
+<line class="grid" x1="636" y1="56.0" x2="882" y2="56.0"/>
+<text x="630" y="60.0" text-anchor="end" class="muted">200</text>
+<text x="677.0" y="302" text-anchor="middle" class="muted">1 in flight</text>
+<rect class="a" x="647.5" y="247.8" width="27.9" height="36.2" opacity="0.55"/>
+<circle class="a dot" cx="655.8" cy="249.2" r="3.5"/>
+<circle class="a dot" cx="667.0" cy="246.4" r="3.5"/>
+<rect class="b" x="678.6" y="245.7" width="27.9" height="38.3" opacity="0.55"/>
+<circle class="b dot" cx="687.0" cy="246.7" r="3.5"/>
+<circle class="b dot" cx="698.2" cy="244.7" r="3.5"/>
+<text x="759.0" y="302" text-anchor="middle" class="muted">8 in flight</text>
+<rect class="a" x="729.5" y="205.0" width="27.9" height="79.0" opacity="0.55"/>
+<circle class="a dot" cx="737.8" cy="207.1" r="3.5"/>
+<circle class="a dot" cx="749.0" cy="202.9" r="3.5"/>
+<rect class="b" x="760.6" y="201.8" width="27.9" height="82.2" opacity="0.55"/>
+<circle class="b dot" cx="769.0" cy="205.1" r="3.5"/>
+<circle class="b dot" cx="780.2" cy="198.4" r="3.5"/>
+<text x="841.0" y="302" text-anchor="middle" class="muted">32 in flight</text>
+<rect class="a" x="811.5" y="129.9" width="27.9" height="154.1" opacity="0.55"/>
+<circle class="a dot" cx="819.8" cy="134.2" r="3.5"/>
+<circle class="a dot" cx="831.0" cy="125.6" r="3.5"/>
+<rect class="b" x="842.6" y="103.6" width="27.9" height="180.4" opacity="0.55"/>
+<circle class="b dot" cx="851.0" cy="105.2" r="3.5"/>
+<circle class="b dot" cx="862.2" cy="102.0" r="3.5"/>
+<rect class="a" x="56" y="316" width="10" height="10" opacity="0.55"/>
+<text x="71" y="325" class="muted">stock vLLM</text>
+<rect class="b" x="186" y="316" width="10" height="10" opacity="0.55"/>
+<text x="201" y="325" class="muted">ForgeML op</text>
+<text x="896" y="325" text-anchor="end" class="muted">RTX 4090, fp16, 128 in / 128 out; dots are the two runs</text>
+</svg>

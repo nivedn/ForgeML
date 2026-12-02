@@ -25,6 +25,8 @@ OPT-1.3B, fp16, RTX 4090 (48 GB variant), vLLM 0.34.0 with torch 2.14. 128 promp
 | 8 | 1,806, 1,802 | 1,751, 1,679 | 3.83, 3.82 | 3.78, 3.86 | 67.5, 71.1 | 69.2, 75.1 |
 | 32 | 4,864, 4,709 | 4,777, 4,386 | 5.07, 5.05 | 5.06, 5.40 | 131, 139 | 157, 160 |
 
+![stock vLLM against the ForgeML op: throughput, TPOT and TTFT at three concurrencies](img/serving-forgeml-vs-stock.svg)
+
 Three things to take from them:
 
 1. **Decode is a tie**: TPOT differs by at most 0.04 ms at concurrency 1 and 8, in both directions, and by 0.35 ms at 32 in one of two runs.
@@ -79,4 +81,5 @@ python serving/run_baseline.py --forgeml          # with the fused op; label for
 python serving/parity.py --out stock.json
 FORGEML_OP=1 python serving/parity.py --out forgeml.json
 python serving/parity.py --compare stock.json forgeml.json
+python serving/chart.py                           # the chart, from the four result files
 ```

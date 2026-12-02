@@ -31,7 +31,9 @@ Same pod, same script, same requests ([`run_baseline.py`](../serving/run_baselin
 | 32 | stock | 4,864, 4,709 | 131.4, 139.0 | 5.07, 5.05 |
 | 32 | ForgeML | 4,777, 4,386 | 156.8, 159.7 | 5.06, 5.40 |
 
-Data: `docs/data/serving-samepod-baseline-r{1,2}-*.json` and `serving-forgeml-r{1,2}-*.json`.
+Data: `docs/data/serving-samepod-baseline-r{1,2}-*.json` and `serving-forgeml-r{1,2}-*.json`. The chart ([`serving/chart.py`](../serving/chart.py)) shows each run as a dot, so the spread between repeats is visible next to the difference between stock and ForgeML.
+
+![stock vLLM against the ForgeML op: throughput, TPOT and TTFT at three concurrencies](img/serving-forgeml-vs-stock.svg)
 
 - **Decode is a tie.** TPOT differs by at most 0.04 ms at concurrency 1 and 8, in both directions. Expected: at these batch sizes `fc1` reads its 8192x2048 fp16 weight (~34 MB per layer) once per step and is memory-bound, and the fused kernel was already at the same bandwidth as cuBLAS on its own ([gpu-benchmark.md](gpu-benchmark.md)). Folding the ReLU in saves one small elementwise pass, which is not visible against a 3.3 ms step.
 - **Concurrency 32 looks slightly worse for ForgeML** (throughput 4,386-4,777 against 4,709-4,864; TTFT 157-160 ms against 131-139 ms). The two ranges overlap on throughput and the repeat spread within one configuration is itself up to 8%, so the throughput gap is within noise. The TTFT gap is consistent in both pairs (+15-20%) but two runs are not enough to call it. A hypothesis, not measured: TTFT at 32 streams is dominated by prefill (thousands of tokens per step), a compute-bound GEMM where cuBLAS probably beats an autotuned Triton tile.
