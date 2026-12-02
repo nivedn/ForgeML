@@ -9,6 +9,7 @@ from kernels.fused_linear import (
     FusedLinear,
     configs,
     fused_linear,
+    fused_linear_splitk,
     reference,
 )
 
@@ -123,3 +124,27 @@ def test_half_precision_accumulates_in_f32_and_keeps_the_input_type(dtype):
     torch.testing.assert_close(
         out.float(), reference(x.float(), w.float(), b.float()), rtol=2e-2, atol=2e-2
     )
+
+
+@pytest.mark.parametrize(
+    "shape", [(1, 40, 7), (3, 70, 300), (16, 64, 1000), (33, 17, 65)]
+)
+@pytest.mark.parametrize("split", [1, 2, 3, 7, 50])
+@pytest.mark.parametrize("bias", [True, False])
+def test_splitk_equals_eager_for_any_split_even_when_it_exceeds_the_blocks_of_k(
+    shape, split, bias
+):
+    x, w, b = data(*shape, bias=bias)
+    torch.testing.assert_close(
+        fused_linear_splitk(x, w, b, True, tile=(16, 32, 32), split=split),
+        reference(x, w, b, True),
+        rtol=1e-4,
+        atol=1e-4,
+    )
+
+
+def test_splitk_adds_the_bias_once_not_once_per_slice():
+    x, w, b = data(4, 33, 256)
+    one = fused_linear_splitk(x, w, b, False, tile=(16, 32, 32), split=1)
+    eight = fused_linear_splitk(x, w, b, False, tile=(16, 32, 32), split=8)
+    torch.testing.assert_close(eight, one, rtol=1e-4, atol=1e-4)

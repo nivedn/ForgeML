@@ -8,7 +8,6 @@ Writes ../docs/data/gpu-<device>.json and ../docs/img/gpu-roofline-<device>.svg,
 """
 
 import argparse
-import itertools
 import json
 import re
 import subprocess
@@ -21,7 +20,7 @@ from kernels.fused_linear import fused_linear, reference
 
 from bench import model
 from bench.svg import roofline_svg
-from bench.timing import measure_peaks, seconds
+from bench.timing import cycling, measure_peaks, seconds
 
 ROOT = Path(__file__).resolve().parents[2]
 DTYPES = {"f32": torch.float32, "f16": torch.float16, "bf16": torch.bfloat16}
@@ -41,17 +40,6 @@ def device_name(dev: str) -> str:
 
 def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-
-
-def _cycling(fn, x, ws, bs):
-    """A call of `fn(x, w, b, True)` that takes the next weight of `ws` each time it is called."""
-    turns = itertools.cycle(range(len(ws)))
-
-    def call():
-        i = next(turns)
-        return fn(x, ws[i], bs[i], True)
-
-    return call
 
 
 def run(
@@ -74,24 +62,22 @@ def run(
         torch.testing.assert_close(
             fused_linear(x, w, b, True), reference(x, w, b, True), **tol
         )
-        # Cycle through enough copies of the weight that none is still in the GPU's L2 cache when
-        # it comes round again (the 4090 has 72 MB): otherwise a memory-bound shape times the cache.
-        copies = max(2, min(64, -(-(192 * 2**20) // w.nbytes)))
-        ws, bs = [w, *(w.clone() for _ in range(copies - 1))], [b] * copies
+        call, copies = cycling(reference, x, w, b)
         eager = model.Point(
             "eager",
             m,
             n,
             k,
-            seconds(_cycling(reference, x, ws, bs), inner=copies),
+            seconds(call, inner=copies),
             model.eager_bytes(m, n, k, element),
         )
+        call, copies = cycling(fused_linear, x, w, b)
         fused = model.Point(
             "fused",
             m,
             n,
             k,
-            seconds(_cycling(fused_linear, x, ws, bs), inner=copies),
+            seconds(call, inner=copies),
             model.ideal_bytes(m, n, k, element),
         )
         rows.append((eager, fused))

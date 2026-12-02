@@ -28,38 +28,38 @@
 <text x="72" y="54" text-anchor="end" class="muted">1e+06</text>
 <text x="408" y="448" text-anchor="middle" class="muted">FLOP per byte (log scale)</text>
 <text x="16" y="227" text-anchor="middle" transform="rotate(-90 16 227.0)" class="muted">attained GFLOP/s (log scale)</text>
-<polyline fill="none" stroke="var(--fg)" stroke-width="2" points="80,407.37 505.17,120.58 736,120.58"/>
-<text x="511.17" y="114.58" text-anchor="start">ridge 174 FLOP/byte</text>
-<circle cx="211.13" cy="322.63" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="211.16" cy="342.71" r="5" fill="#0072B2"/>
-<circle cx="211.14" cy="319.44" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="211.17" cy="325.01" r="5" fill="#0072B2"/>
-<circle cx="211.17" cy="319.77" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="211.18" cy="343.65" r="5" fill="#0072B2"/>
-<circle cx="329.23" cy="242.03" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="329.45" cy="261.15" r="5" fill="#0072B2"/>
-<circle cx="329.3" cy="240.62" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="329.52" cy="244.89" r="5" fill="#0072B2"/>
-<circle cx="329.45" cy="240.17" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="329.53" cy="263.79" r="5" fill="#0072B2"/>
-<circle cx="444.7" cy="167.12" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="446.4" cy="181.98" r="5" fill="#0072B2"/>
-<circle cx="445.23" cy="164.37" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="446.95" cy="166.57" r="5" fill="#0072B2"/>
-<circle cx="446.31" cy="163.85" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="446.96" cy="185.03" r="5" fill="#0072B2"/>
-<circle cx="543.54" cy="122.91" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="553.93" cy="122.43" r="5" fill="#0072B2"/>
-<circle cx="546.61" cy="122.36" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="557.62" cy="126.04" r="5" fill="#0072B2"/>
-<circle cx="553.28" cy="121.39" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="557.63" cy="121.73" r="5" fill="#0072B2"/>
-<circle cx="583.04" cy="118.74" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="606.14" cy="120.51" r="5" fill="#0072B2"/>
-<circle cx="589.34" cy="122.46" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="615.87" cy="120.62" r="5" fill="#0072B2"/>
-<circle cx="604.52" cy="119.63" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<circle cx="615.88" cy="120.22" r="5" fill="#0072B2"/>
+<polyline fill="none" stroke="var(--fg)" stroke-width="2" points="80,407.34 506.46,119.68 736,119.68"/>
+<text x="512.46" y="113.68" text-anchor="start">ridge 178 FLOP/byte</text>
+<circle cx="211.13" cy="322.58" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="211.16" cy="320.74" r="5" fill="#0072B2"/>
+<circle cx="211.14" cy="319.48" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="211.17" cy="319.21" r="5" fill="#0072B2"/>
+<circle cx="211.17" cy="319.93" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="211.18" cy="319.1" r="5" fill="#0072B2"/>
+<circle cx="329.23" cy="242.62" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="329.45" cy="240.54" r="5" fill="#0072B2"/>
+<circle cx="329.3" cy="240.49" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="329.52" cy="239.58" r="5" fill="#0072B2"/>
+<circle cx="329.45" cy="240.64" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="329.53" cy="239.42" r="5" fill="#0072B2"/>
+<circle cx="444.7" cy="166.45" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="446.4" cy="161.96" r="5" fill="#0072B2"/>
+<circle cx="445.23" cy="163.85" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="446.95" cy="161.87" r="5" fill="#0072B2"/>
+<circle cx="446.31" cy="163.77" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="446.96" cy="160.84" r="5" fill="#0072B2"/>
+<circle cx="543.54" cy="122.14" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="553.93" cy="120.67" r="5" fill="#0072B2"/>
+<circle cx="546.61" cy="121.43" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="557.62" cy="124.48" r="5" fill="#0072B2"/>
+<circle cx="553.28" cy="120.58" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="557.63" cy="119.97" r="5" fill="#0072B2"/>
+<circle cx="583.04" cy="117.51" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="606.14" cy="118.78" r="5" fill="#0072B2"/>
+<circle cx="589.34" cy="120.83" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="615.87" cy="119.6" r="5" fill="#0072B2"/>
+<circle cx="604.52" cy="118.75" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<circle cx="615.88" cy="119.3" r="5" fill="#0072B2"/>
 <circle cx="540" cy="64" r="5" fill="#0072B2"/>
 <text x="552" y="68" text-anchor="start">fused Triton kernel</text>
 <circle cx="540" cy="82" r="5" fill="none" stroke="#E69F00" stroke-width="1.5"/>

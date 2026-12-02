@@ -11,7 +11,7 @@ Triton and its Metal backend are heavy, and Metal's is an alpha.
 | `bench/` | T49: eager PyTorch against the fused kernel, a measured roofline, tables and charts |
 | `tests/` | against torch; `test_bench_model.py` needs no GPU |
 
-**Status:** run on an NVIDIA RTX 4090 (tests: 53 pass; benchmark: [docs/gpu-benchmark.md](../docs/gpu-benchmark.md)).
+**Status:** run on an NVIDIA RTX 4090 (tests: 94 pass; benchmark: [docs/gpu-benchmark.md](../docs/gpu-benchmark.md)).
 **Metal: blocked.** Not run on Metal. With Xcode 27.2 and its Metal Toolchain installed, triton-msl 0.3.0
 refuses to compile: its toolchain fingerprint rejects the `metal` binary's load command `0x27`
 (`LC_DYLD_ENVIRONMENT`), and, past that, an "ambiguous native rpath dependency provider"

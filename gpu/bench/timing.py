@@ -1,5 +1,6 @@
 """Timing on the GPU, and the ceilings of the device measured rather than read off a datasheet."""
 
+import itertools
 import statistics
 import time
 from collections.abc import Callable
@@ -27,6 +28,19 @@ def seconds(
     return statistics.median(samples)
 
 
+def cycling(
+    fn, x, w, b, floor_bytes: int = 192 * 2**20
+) -> tuple[Callable[[], object], int]:
+    """`fn(x, w, b, True)` taking the next of several copies of `w` on each call, and how many
+    copies there are (pass it as `inner` to `seconds`). Enough copies that none is still in the
+    GPU's L2 cache (the 4090's is 72 MB) when it comes round again: otherwise a memory-bound shape
+    times the cache, not the memory."""
+    copies = max(2, min(64, -(-floor_bytes // w.nbytes)))
+    ws = [w, *(w.clone() for _ in range(copies - 1))]
+    turns = itertools.cycle(ws)
+    return (lambda: fn(x, next(turns), b, True)), copies
+
+
 def _graphed(fn: Callable[[], object], inner: int) -> Callable[[], None] | None:
     """On CUDA, `inner` calls recorded into one graph and replayed: the GPU time of the kernels,
     without the ~10-60 us of Python launch cost per call that would dominate a small shape (and
@@ -40,7 +54,7 @@ def _graphed(fn: Callable[[], object], inner: int) -> Callable[[], None] | None:
             for _ in range(inner):
                 fn()
         return graph.replay
-    except Exception:  # shortcut: any capture failure falls back to eager timing, not logged
+    except Exception:  # noqa: BLE001  shortcut: any capture failure falls back to eager timing, not logged
         return None
 
 
