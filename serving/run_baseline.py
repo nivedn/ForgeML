@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -75,7 +76,11 @@ def main(argv: list[str] | None = None) -> int:
         # vLLM caches compiled graphs by config and model source, not by what a plugin patched in:
         # a shared cache could hand the ForgeML run the baseline's graph. A cache of its own.
         env["FORGEML_OP"] = "1"
-        env["VLLM_CACHE_ROOT"] = str(Path.home() / ".cache" / "vllm-forgeml")
+        cache = Path.home() / ".cache" / "vllm-forgeml"
+        shutil.rmtree(
+            cache, ignore_errors=True
+        )  # a graph compiled by an earlier, unpatched run
+        env["VLLM_CACHE_ROOT"] = str(cache)
 
     url = f"http://127.0.0.1:{args.port}"
     out_dir = ROOT / "docs" / "data"

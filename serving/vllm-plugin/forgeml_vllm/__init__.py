@@ -1,6 +1,7 @@
 """T52: run OPT's `fc1 -> ReLU` in vLLM as ForgeML's fused Triton kernel (`gpu/kernels/fused_linear.py`).
 
-Install it next to vLLM (`pip install -e serving/forgeml_vllm`) and it does nothing until
+Install it next to vLLM (`pip install -e serving/vllm-plugin`; the folder is not named like the package, or running a script of
+`serving/` would import the folder, as a namespace package, instead of the package) and it does nothing until
 `FORGEML_OP=1` is in the environment: the baseline and the ForgeML run use the same install.
 
 How it works, and what it depends on (vLLM 0.34.0):
@@ -24,7 +25,9 @@ from pathlib import Path
 
 import torch
 
-logger = logging.getLogger("forgeml_vllm")
+logger = logging.getLogger(
+    "vllm.forgeml"
+)  # under "vllm", the only logger tree vLLM sets up
 
 KERNEL = Path(
     os.environ.get("FORGEML_KERNEL")
